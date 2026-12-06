@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
+import java.lang.reflect.ParameterizedType
 import java.util.Collections
 import java.util.WeakHashMap
 import java.util.concurrent.Callable
@@ -65,6 +66,8 @@ internal class HistoryBackendController(
 
     private val localIllusts = ArrayList<Any>()
     private val localNovels = ArrayList<Any>()
+    private var illustModelType: Class<*>? = null
+    private var novelModelType: Class<*>? = null
 
     fun start(initialLocal: Boolean) {
         local = initialLocal
@@ -122,6 +125,8 @@ internal class HistoryBackendController(
                 if (models != null) {
                     localIllusts.addAll(models.illusts)
                     localNovels.addAll(models.novels)
+                    illustModelType = models.illustType
+                    novelModelType = models.novelType
                 }
                 localReady = true
                 loading = false
@@ -267,7 +272,11 @@ internal class HistoryBackendController(
             )
             error("History insert method not found")
         }
-        val method = when {
+        val targetType = if (novel) novelModelType else illustModelType
+        val byModel = targetType?.let { type ->
+            candidates.firstOrNull { genericArgument(it) == type }
+        }
+        val method = byModel ?: when {
             novel -> candidates.firstOrNull { it.name == "e" }
                 ?: candidates.getOrNull(1)
                 ?: candidates[0]
@@ -276,10 +285,17 @@ internal class HistoryBackendController(
         Log.i(
             TAG,
             "History: insert ${if (novel) "novel" else "illust"} via ${method.name} " +
+                "(${if (byModel != null) "generic" else "heuristic"}) " +
                 "candidates=${candidates.joinToString { it.name }}"
         )
         method.isAccessible = true
         method.invoke(adapter, models)
+    }
+
+    private fun genericArgument(method: Method): Class<*>? {
+        val parameter = method.genericParameterTypes.firstOrNull() as? ParameterizedType
+            ?: return null
+        return parameter.actualTypeArguments.firstOrNull() as? Class<*>
     }
 
     private fun insertCandidates(cls: Class<*>): List<Method> {
@@ -348,7 +364,9 @@ private class AdapterSnapshot(
 
 private data class NativeHistoryModels(
     val illusts: List<Any>,
-    val novels: List<Any>
+    val novels: List<Any>,
+    val illustType: Class<*>?,
+    val novelType: Class<*>?
 )
 
 private fun isHistoryAdapter(cls: Class<*>): Boolean {
@@ -478,7 +496,9 @@ private fun buildNativeModels(
     bridge: DexKitBridge?,
     entries: List<LocalHistoryEntry>
 ): NativeHistoryModels? {
-    if (entries.isEmpty()) return NativeHistoryModels(emptyList(), emptyList())
+    if (entries.isEmpty()) {
+        return NativeHistoryModels(emptyList(), emptyList(), null, null)
+    }
 
     return runCatching {
         val graph = runCatching { hiltGraph(activity) }.getOrNull()
@@ -552,7 +572,9 @@ private fun buildNativeModels(
 
         NativeHistoryModels(
             illusts = results.filter { !it.first }.map { it.second },
-            novels = results.filter { it.first }.map { it.second }
+            novels = results.filter { it.first }.map { it.second },
+            illustType = illustMethod.returnType,
+            novelType = novelMethod.returnType
         ).also {
             Log.i(
                 TAG,
