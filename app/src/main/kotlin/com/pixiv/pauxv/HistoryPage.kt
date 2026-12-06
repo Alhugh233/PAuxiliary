@@ -22,15 +22,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -415,8 +414,10 @@ private fun LocalHistoryScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(list, key = { it.key }) { entry ->
+                    itemsIndexed(list, key = { _, entry -> entry.key }) { index, entry ->
                         LocalHistoryRow(
+                            index = index,
+                            count = list.size,
                             context = context,
                             entry = entry,
                             retryToken = generation,
@@ -552,8 +553,11 @@ private fun LocalHistoryMessage(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LocalHistoryRow(
+    index: Int,
+    count: Int,
     context: Context,
     entry: LocalHistoryEntry,
     retryToken: Int,
@@ -587,23 +591,14 @@ private fun LocalHistoryRow(
     val isR18 = detail?.isR18 == true
     val image = bitmap
 
-    Card(
+    SegmentedListItem(
         onClick = { onOpen(entry) },
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.largeIncreased,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        leadingContent = {
             Box(
                 modifier = Modifier
                     .size(84.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(MaterialTheme.shapes.largeIncreased)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
@@ -626,7 +621,7 @@ private fun LocalHistoryRow(
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(5.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .background(MaterialTheme.colorScheme.error)
                             .padding(horizontal = 5.dp, vertical = 2.dp)
                     ) {
@@ -638,43 +633,49 @@ private fun LocalHistoryRow(
                     }
                 }
             }
-            Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    HistoryTypePill(typeLabel)
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = time,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
+        },
+        overlineContent = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HistoryTypePill(typeLabel)
+                Spacer(Modifier.weight(1f))
                 Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMediumEmphasized,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = author,
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = time,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 1
                 )
             }
-        }
-    }
+        },
+        content = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        supportingContent = {
+            Text(
+                text = author,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        colors = ListItemDefaults.segmentedColors(),
+        modifier = modifier
+    )
 }
 
 @Composable
 private fun HistoryTypePill(text: String) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(9.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.secondaryContainer)
             .padding(horizontal = 8.dp, vertical = 2.dp)
     ) {

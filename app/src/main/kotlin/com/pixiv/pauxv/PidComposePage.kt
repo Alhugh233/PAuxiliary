@@ -8,11 +8,13 @@ import android.content.res.Resources
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,8 +26,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -33,10 +38,13 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TextFieldLabelPosition
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -223,7 +231,7 @@ private fun PidScreen(
     onOpen: (PidTarget, Long, Long?) -> Unit,
     onInvalid: () -> Unit
 ) {
-    var pid by remember { mutableStateOf("") }
+    val pidState = rememberTextFieldState()
     var loading by remember { mutableStateOf(false) }
     var searched by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<PidSearchResult>>(emptyList()) }
@@ -233,7 +241,7 @@ private fun PidScreen(
     val handler = remember { Handler(Looper.getMainLooper()) }
 
     fun search() {
-        val value = pid.trim().toLongOrNull()
+        val value = pidState.text.toString().trim().toLongOrNull()
         if (value == null || value <= 0L) {
             onInvalid()
             return
@@ -258,7 +266,7 @@ private fun PidScreen(
     }
 
     fun openDirect() {
-        val value = pid.trim().toLongOrNull()
+        val value = pidState.text.toString().trim().toLongOrNull()
         if (value == null || value <= 0L) {
             onInvalid()
         } else {
@@ -280,8 +288,7 @@ private fun PidScreen(
             PidHero(strings = strings)
             Spacer(Modifier.height(24.dp))
             PidSearchPanel(
-                pid = pid,
-                onPidChange = { pid = it },
+                pidState = pidState,
                 loading = loading,
                 strings = strings,
                 onSearch = { search() },
@@ -290,7 +297,7 @@ private fun PidScreen(
             Spacer(Modifier.height(20.dp))
 
             val currentError = error
-            val pidValue = pid.trim().toLongOrNull()
+            val pidValue = pidState.text.toString().trim().toLongOrNull()
             when {
                 currentError != null -> {
                     PidStatusPanel(
@@ -319,17 +326,25 @@ private fun PidScreen(
                 }
 
                 results.isNotEmpty() -> {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
-                    ) {
-                        results.forEachIndexed { index, result ->
-                            PidResultItem(
-                                index = index,
-                                count = results.size,
-                                result = result,
-                                strings = strings,
-                                onOpen = onOpen
+                    Crossfade(
+                        targetState = results,
+                        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>(),
+                        label = "pid-results"
+                    ) { currentResults ->
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(
+                                ListItemDefaults.SegmentedGap
                             )
+                        ) {
+                            currentResults.forEachIndexed { index, result ->
+                                PidResultItem(
+                                    index = index,
+                                    count = currentResults.size,
+                                    result = result,
+                                    strings = strings,
+                                    onOpen = onOpen
+                                )
+                            }
                         }
                     }
                 }
@@ -356,11 +371,14 @@ private fun PidScreen(
 private fun PidHero(strings: PidUiStrings) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Surface(
-            modifier = Modifier.size(64.dp),
+            modifier = Modifier.defaultMinSize(minWidth = 64.dp, minHeight = 64.dp),
             shape = MaterialTheme.shapes.largeIncreased,
             color = MaterialTheme.colorScheme.primaryContainer
         ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
                     text = "PID",
                     style = MaterialTheme.typography.titleLargeEmphasized,
@@ -385,11 +403,10 @@ private fun PidHero(strings: PidUiStrings) {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun PidSearchPanel(
-    pid: String,
-    onPidChange: (String) -> Unit,
+    pidState: TextFieldState,
     loading: Boolean,
     strings: PidUiStrings,
     onSearch: () -> Unit,
@@ -401,17 +418,26 @@ private fun PidSearchPanel(
         color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            OutlinedTextField(
-                value = pid,
-                onValueChange = { input -> onPidChange(input.filter { it.isDigit() }) },
+            TextField(
+                state = pidState,
                 label = { Text(strings.hint) },
-                singleLine = true,
-                shape = MaterialTheme.shapes.extraLarge,
+                labelPosition = TextFieldLabelPosition.Inside(),
+                lineLimits = TextFieldLineLimits.SingleLine,
+                shape = TextFieldDefaults.roundedShape,
+                colors = TextFieldDefaults.tonalColors(),
+                inputTransformation = InputTransformation {
+                    if (!asCharSequence().all(Char::isDigit)) {
+                        revertAllChanges()
+                    }
+                },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Number,
                     imeAction = ImeAction.Search
                 ),
-                keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                onKeyboardAction = { performDefaultAction ->
+                    performDefaultAction()
+                    onSearch()
+                },
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(12.dp))
@@ -491,11 +517,14 @@ private fun PidStatusPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                modifier = Modifier.size(56.dp),
+                modifier = Modifier.defaultMinSize(minWidth = 56.dp, minHeight = 56.dp),
                 shape = MaterialTheme.shapes.largeIncreased,
                 color = badgeContainer
             ) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
                         text = badge,
                         style = MaterialTheme.typography.headlineSmallEmphasized,

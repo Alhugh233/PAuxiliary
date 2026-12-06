@@ -9,6 +9,7 @@ import android.content.res.Resources
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.ViewGroup
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
@@ -266,7 +268,9 @@ private fun TrendTagDialogContent(
     onWorkInfo: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.width(320.dp),
+        modifier = Modifier
+            .widthIn(min = 280.dp, max = 560.dp)
+            .fillMaxWidth(0.9f),
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
@@ -347,10 +351,16 @@ private fun ModuleSettingsScreen(
             SettingsTabBar(tab = tab, onSelect = { tab = it })
             Spacer(Modifier.height(4.dp))
             Box(modifier = Modifier.weight(1f)) {
-                if (tab == 0) {
-                    ConfigScreen(context, Modifier.fillMaxSize())
-                } else {
-                    AboutScreen(version, Modifier.fillMaxSize())
+                Crossfade(
+                    targetState = tab,
+                    animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>(),
+                    label = "settings-tab"
+                ) { current ->
+                    if (current == 0) {
+                        ConfigScreen(context, Modifier.fillMaxSize())
+                    } else {
+                        AboutScreen(version, Modifier.fillMaxSize())
+                    }
                 }
             }
         }
