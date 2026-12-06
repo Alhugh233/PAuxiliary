@@ -15,6 +15,7 @@ PAuxiliary is an LSPosed helper module for [Pixiv](https://play.google.com/store
 - **Browsing history unlock** — Non-premium accounts can open Pixiv's original browsing history entry. Enabled by default; can be disabled in module settings. The list itself still depends on Pixiv's server response.
 
 - **Local browsing history** — Adds a "Pixiv / Local" switch at the top of the browsing history page. The local tab reuses Pixiv's native history list (`i74` adapter and native item layouts); records are written to MMKV and metadata is filled from the app API on demand. Non-premium accounts open the local tab by default.
+The two top tabs only switch the data source: server history or local MMKV; the list UI remains Pixiv's native history page.
 
 - **Cover badges** — Shows `R18`, `R18G`, and `AI` badges at the bottom-left of illust covers. Enabled by default; can be disabled in module settings.
 
