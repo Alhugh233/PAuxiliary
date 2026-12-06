@@ -140,6 +140,7 @@ class ModuleMain : XposedModule() {
         installHistoryPage(cl, bridge, moduleApk)
         installHistoryBackendHook(cl)
         installHistoryRecorder(cl, moduleApk)
+        installJq0Recorder(cl, moduleApk)
 
         // PID search — direct class name first, DexKit fallback if it changes.
         installPidSegment(cl, bridge)
@@ -2878,6 +2879,33 @@ class ModuleMain : XposedModule() {
         }
     }
 
+
+    private fun installJq0Recorder(classLoader: ClassLoader, moduleApk: String) {
+        try {
+            val cls = classLoader.loadClass("defpackage.jq0")
+            val ctor = cls.declaredConstructors.firstOrNull {
+                it.parameterCount == 7
+            } ?: run {
+                Log.w(TAG, "History: jq0 constructor not found")
+                return
+            }
+            hook(ctor).intercept { chain ->
+                val result = chain.proceed()
+                runCatching {
+                    val model = chain.thisObject
+                    if (model != null) {
+                        HistoryMmkv.record(currentApplication(), moduleApk, model)
+                    }
+                }.onFailure {
+                    Log.w(TAG, "History: MMKV jq0 record failed: ${it.message}")
+                }
+                result
+            }
+            Log.i(TAG, "History: MMKV jq0 recorder installed")
+        } catch (e: Throwable) {
+            Log.e(TAG, "History: MMKV jq0 recorder hook failed", e)
+        }
+    }
 
     private fun installHistoryRecorder(classLoader: ClassLoader, moduleApk: String) {
         try {

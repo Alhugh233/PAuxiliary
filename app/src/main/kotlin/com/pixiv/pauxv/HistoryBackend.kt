@@ -53,19 +53,30 @@ internal class HistoryBackendController(
     }
 
     fun setLocal(selected: Boolean) {
+        Log.i(TAG, "History: backend -> ${if (selected) "local" else "server"}")
         local = selected
         if (selected) {
-            if (localReady) applyLocal() else ensureLocal()
+            if (localReady) {
+                scanExistingViews(container)
+                applyLocal()
+            } else {
+                scanExistingViews(container)
+                ensureLocal()
+            }
         } else {
             restoreOfficial()
         }
     }
 
     fun onAdapterSet(view: View?, adapter: Any?): Any? {
-        if (view == null || !isHistoryView(view)) return null
-        historyViews.add(view)
+        if (view == null) return null
         if (localReady && isLocalAdapter(adapter)) return null
+        val history = isHistoryView(view) ||
+            (adapter != null && isHistoryAdapter(adapter.javaClass))
+        if (!history) return null
+        historyViews.add(view)
         if (adapter != null) officialAdapters[view] = adapter
+        Log.i(TAG, "History: adapter set ${adapter?.javaClass?.name} views=${historyViews.size}")
         if (!local || !localReady) return null
         val localAdapter = localAdapterFor(adapter)
         if (localAdapter != null) {
@@ -116,12 +127,19 @@ internal class HistoryBackendController(
                 }
                 localReady = true
                 loading = false
+                Log.i(
+                    TAG,
+                    "History: local adapters ready illust=${itemCount(localIllust)} " +
+                        "novel=${itemCount(localNovel)}"
+                )
                 if (local) applyLocal()
             }
         }.start()
     }
 
     private fun applyLocal() {
+        scanExistingViews(container)
+        Log.i(TAG, "History: apply local adapter views=${historyViews.size}")
         for (view in historyViews) {
             val original = officialAdapters[view] ?: continue
             val localAdapter = localAdapterFor(original) ?: continue
@@ -131,6 +149,7 @@ internal class HistoryBackendController(
     }
 
     private fun restoreOfficial() {
+        Log.i(TAG, "History: restore server adapter views=${historyViews.size}")
         for (view in historyViews) {
             val original = officialAdapters[view] ?: continue
             setRecyclerAdapter(view, classLoader, original)

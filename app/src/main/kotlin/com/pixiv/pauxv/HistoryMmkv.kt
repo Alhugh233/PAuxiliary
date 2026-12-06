@@ -50,6 +50,7 @@ internal object HistoryMmkv {
             val instance = MMKV.mmkvWithID(MMKV_ID, MMKV.SINGLE_PROCESS_MODE)
             kv = instance
             rootDir = dir.absolutePath
+            Log.i(TAG, "History: MMKV ready at ${dir.absolutePath}")
             instance
         }.onFailure {
             initialized = false
@@ -67,10 +68,18 @@ internal object HistoryMmkv {
             return readLegacy(app)
         }
         importLegacyOnce(app, store)
-        return readEntries(store)
+        val loaded = readEntries(store)
+        val legacy = readLegacy(app)
+        val merged = (loaded + legacy)
             .sortedWith(compareByDescending<LocalHistoryEntry> { it.createdAt })
             .distinctBy { "${it.contentType}:${it.workId}" }
             .take(MAX_ENTRIES)
+        if (merged.size > loaded.size) {
+            writeEntries(store, merged)
+            Log.i(TAG, "History: merged ${legacy.size} SQLite rows into MMKV")
+        }
+        Log.i(TAG, "History: MMKV load ${merged.size} rows")
+        return merged
     }
 
     @Synchronized
