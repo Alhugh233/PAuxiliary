@@ -9,8 +9,13 @@ import android.content.res.Resources
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.ViewGroup
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,28 +24,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -59,8 +62,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -85,6 +92,11 @@ internal val SettingsLightColors = lightColorScheme(
     onSecondaryContainer = Color(0xFF161B2C),
     surface = Color(0xFFFBF8FF),
     onSurface = Color(0xFF1B1B21),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF4F2FA),
+    surfaceContainer = Color(0xFFEEECF4),
+    surfaceContainerHigh = Color(0xFFE8E6EE),
+    surfaceContainerHighest = Color(0xFFE2E0E9),
     surfaceVariant = Color(0xFFE1E2EC),
     onSurfaceVariant = Color(0xFF45464F),
     outline = Color(0xFF757780)
@@ -99,6 +111,11 @@ internal val SettingsDarkColors = darkColorScheme(
     onSecondaryContainer = Color(0xFFDDE1F9),
     surface = Color(0xFF121318),
     onSurface = Color(0xFFE4E1E9),
+    surfaceContainerLowest = Color(0xFF0C0D12),
+    surfaceContainerLow = Color(0xFF191A20),
+    surfaceContainer = Color(0xFF1D1E24),
+    surfaceContainerHigh = Color(0xFF27282F),
+    surfaceContainerHighest = Color(0xFF32333A),
     surfaceVariant = Color(0xFF45464F),
     onSurfaceVariant = Color(0xFFC5C6D0),
     outline = Color(0xFF8F909A)
@@ -110,6 +127,42 @@ internal val SettingsShapes = Shapes(
     medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(24.dp),
     extraLarge = RoundedCornerShape(32.dp)
+)
+
+private val SettingsTypography = Typography(
+    headlineMedium = TextStyle(
+        fontSize = 30.sp,
+        lineHeight = 36.sp,
+        fontWeight = FontWeight.Bold
+    ),
+    headlineSmall = TextStyle(
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        fontWeight = FontWeight.Bold
+    ),
+    titleLarge = TextStyle(
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        fontWeight = FontWeight.Bold
+    ),
+    titleMedium = TextStyle(
+        fontSize = 17.sp,
+        lineHeight = 24.sp,
+        fontWeight = FontWeight.SemiBold
+    ),
+    titleSmall = TextStyle(
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.SemiBold
+    ),
+    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
+    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
+    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
+    labelLarge = TextStyle(
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Medium
+    )
 )
 
 internal class SettingsComposeContext(
@@ -370,13 +423,13 @@ internal fun ModuleSettingsTheme(content: @Composable () -> Unit) {
     MaterialExpressiveTheme(
         colorScheme = if (isSystemInDarkTheme()) SettingsDarkColors else SettingsLightColors,
         motionScheme = MotionScheme.expressive(),
-        typography = Typography(),
+        typography = SettingsTypography,
         shapes = SettingsShapes,
         content = content
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ModuleSettingsScreen(
     context: Context,
@@ -389,51 +442,94 @@ private fun ModuleSettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .safeDrawingPadding(),
-        color = MaterialTheme.colorScheme.surface
+        color = MaterialTheme.colorScheme.background
     ) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.surface,
-            topBar = {
-                Column {
-                    CenterAlignedTopAppBar(
-                        title = {
-                            Text(
-                                text = stringResource(R.string.module_settings),
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        },
-                        navigationIcon = {
-                            TextButton(onClick = onClose) {
-                                Text(stringResource(R.string.settings_close))
-                            }
-                        },
-                        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        )
-                    )
-                    TabRow(
-                        selectedTabIndex = tab,
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ) {
-                        Tab(
-                            selected = tab == 0,
-                            onClick = { tab = 0 },
-                            text = { Text(stringResource(R.string.settings_tab_config)) }
-                        )
-                        Tab(
-                            selected = tab == 1,
-                            onClick = { tab = 1 },
-                            text = { Text(stringResource(R.string.settings_tab_about)) }
-                        )
-                    }
+        Column(modifier = Modifier.fillMaxSize()) {
+            SettingsHeader(version = version, onClose = onClose)
+            SettingsTabBar(tab = tab, onSelect = { tab = it })
+            Spacer(Modifier.height(4.dp))
+            Box(modifier = Modifier.weight(1f)) {
+                if (tab == 0) {
+                    ConfigScreen(context, Modifier.fillMaxSize())
+                } else {
+                    AboutScreen(version, Modifier.fillMaxSize())
                 }
             }
-        ) { padding ->
-            if (tab == 0) {
-                ConfigScreen(context, Modifier.padding(padding))
-            } else {
-                AboutScreen(version, Modifier.padding(padding))
-            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsHeader(version: String, onClose: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.module_settings),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = stringResource(R.string.settings_version, version),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        FilledTonalButton(
+            onClick = onClose,
+            shape = MaterialTheme.shapes.extraLarge,
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.settings_close),
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SettingsTabBar(tab: Int, onSelect: (Int) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+    ) {
+        ToggleButton(
+            checked = tab == 0,
+            onCheckedChange = { if (it && tab != 0) onSelect(0) },
+            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+            modifier = Modifier
+                .weight(1f)
+                .semantics { role = Role.RadioButton }
+        ) {
+            Text(
+                text = stringResource(R.string.settings_tab_config),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (tab == 0) FontWeight.Bold else FontWeight.Medium
+            )
+        }
+        ToggleButton(
+            checked = tab == 1,
+            onCheckedChange = { if (it && tab != 1) onSelect(1) },
+            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+            modifier = Modifier
+                .weight(1f)
+                .semantics { role = Role.RadioButton }
+        ) {
+            Text(
+                text = stringResource(R.string.settings_tab_about),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (tab == 1) FontWeight.Bold else FontWeight.Medium
+            )
         }
     }
 }
@@ -447,233 +543,317 @@ private fun ConfigScreen(context: Context, modifier: Modifier = Modifier) {
     var unlockHistory by remember { mutableStateOf(ModulePrefs.unlockHistory(context)) }
     var radius by remember { mutableIntStateOf(ModulePrefs.blurRadius(context)) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
-        SectionTitle(stringResource(R.string.settings_section_toggleable))
-
-        FeatureSwitch(
-            title = stringResource(R.string.settings_m3e_title),
-            description = stringResource(R.string.settings_m3e_desc),
-            checked = m3eDialogs,
-            onCheckedChange = {
-                m3eDialogs = it
-                ModulePrefs.setM3eDialogs(context, it)
-            }
-        )
-        FeatureSwitch(
-            title = stringResource(R.string.settings_unlock_history_title),
-            description = stringResource(R.string.settings_unlock_history_desc),
-            checked = unlockHistory,
-            onCheckedChange = {
-                unlockHistory = it
-                ModulePrefs.setUnlockHistory(context, it)
-            }
-        )
-        FeatureSwitch(
-            title = stringResource(R.string.settings_badges_title),
-            description = stringResource(R.string.settings_badges_desc),
-            checked = badges,
-            onCheckedChange = {
-                badges = it
-                ModulePrefs.setSpecialBadges(context, it)
-            }
-        )
-        FeatureSwitch(
-            title = stringResource(R.string.settings_blur_covers_title),
-            description = stringResource(R.string.settings_blur_covers_desc),
-            checked = blurCovers,
-            onCheckedChange = {
-                blurCovers = it
-                ModulePrefs.setBlurCovers(context, it)
-            }
-        )
-        FeatureSwitch(
-            title = stringResource(R.string.settings_blur_detail_title),
-            description = stringResource(R.string.settings_blur_detail_desc),
-            checked = blurDetail,
-            onCheckedChange = {
-                blurDetail = it
-                ModulePrefs.setBlurDetail(context, it)
-            }
-        )
-
-        Card(
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_blur_radius),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = "${radius}dp",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                Slider(
-                    value = radius.toFloat(),
-                    onValueChange = {
-                        radius = it.roundToInt().coerceIn(
+        item {
+            SettingsSection(title = stringResource(R.string.settings_section_toggleable)) {
+                FeatureSwitchRow(
+                    index = 0,
+                    count = 5,
+                    title = stringResource(R.string.settings_m3e_title),
+                    description = stringResource(R.string.settings_m3e_desc),
+                    checked = m3eDialogs,
+                    onCheckedChange = {
+                        m3eDialogs = it
+                        ModulePrefs.setM3eDialogs(context, it)
+                    }
+                )
+                FeatureSwitchRow(
+                    index = 1,
+                    count = 5,
+                    title = stringResource(R.string.settings_unlock_history_title),
+                    description = stringResource(R.string.settings_unlock_history_desc),
+                    checked = unlockHistory,
+                    onCheckedChange = {
+                        unlockHistory = it
+                        ModulePrefs.setUnlockHistory(context, it)
+                    }
+                )
+                FeatureSwitchRow(
+                    index = 2,
+                    count = 5,
+                    title = stringResource(R.string.settings_badges_title),
+                    description = stringResource(R.string.settings_badges_desc),
+                    checked = badges,
+                    onCheckedChange = {
+                        badges = it
+                        ModulePrefs.setSpecialBadges(context, it)
+                    }
+                )
+                FeatureSwitchRow(
+                    index = 3,
+                    count = 5,
+                    title = stringResource(R.string.settings_blur_covers_title),
+                    description = stringResource(R.string.settings_blur_covers_desc),
+                    checked = blurCovers,
+                    onCheckedChange = {
+                        blurCovers = it
+                        ModulePrefs.setBlurCovers(context, it)
+                    }
+                )
+                FeatureSwitchRow(
+                    index = 4,
+                    count = 5,
+                    title = stringResource(R.string.settings_blur_detail_title),
+                    description = stringResource(R.string.settings_blur_detail_desc),
+                    checked = blurDetail,
+                    onCheckedChange = {
+                        blurDetail = it
+                        ModulePrefs.setBlurDetail(context, it)
+                    }
+                )
+                BlurRadiusRow(
+                    radius = radius,
+                    onRadiusChange = {
+                        val value = it.coerceIn(
                             ModulePrefs.MIN_BLUR_RADIUS,
                             ModulePrefs.MAX_BLUR_RADIUS
                         )
-                        ModulePrefs.setBlurRadius(context, radius)
-                    },
-                    valueRange = ModulePrefs.MIN_BLUR_RADIUS.toFloat()..ModulePrefs.MAX_BLUR_RADIUS.toFloat(),
-                    steps = ModulePrefs.MAX_BLUR_RADIUS - ModulePrefs.MIN_BLUR_RADIUS - 1
+                        radius = value
+                        ModulePrefs.setBlurRadius(context, value)
+                    }
                 )
             }
         }
 
-        Spacer(Modifier.height(20.dp))
-        SectionTitle(stringResource(R.string.settings_section_always_on))
-
-        AlwaysOnRow(
-            title = stringResource(R.string.settings_pid_title),
-            description = stringResource(R.string.settings_pid_desc)
-        )
-        AlwaysOnRow(
-            title = stringResource(R.string.settings_sidebar_title),
-            description = stringResource(R.string.settings_sidebar_desc)
-        )
-        AlwaysOnRow(
-            title = stringResource(R.string.settings_work_detail_title),
-            description = stringResource(R.string.settings_work_detail_desc)
-        )
-        AlwaysOnRow(
-            title = stringResource(R.string.settings_trial_title),
-            description = stringResource(R.string.settings_trial_desc)
-        )
-        Spacer(Modifier.height(24.dp))
+        item {
+            SettingsSection(title = stringResource(R.string.settings_section_always_on)) {
+                AlwaysOnRow(
+                    index = 0,
+                    count = 4,
+                    title = stringResource(R.string.settings_pid_title),
+                    description = stringResource(R.string.settings_pid_desc)
+                )
+                AlwaysOnRow(
+                    index = 1,
+                    count = 4,
+                    title = stringResource(R.string.settings_sidebar_title),
+                    description = stringResource(R.string.settings_sidebar_desc)
+                )
+                AlwaysOnRow(
+                    index = 2,
+                    count = 4,
+                    title = stringResource(R.string.settings_work_detail_title),
+                    description = stringResource(R.string.settings_work_detail_desc)
+                )
+                AlwaysOnRow(
+                    index = 3,
+                    count = 4,
+                    title = stringResource(R.string.settings_trial_title),
+                    description = stringResource(R.string.settings_trial_desc)
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun AboutScreen(version: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(
-            text = "PAuxiliary",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.settings_version, version),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(24.dp))
-        Text(
-            text = stringResource(R.string.settings_about_desc),
-            style = MaterialTheme.typography.bodyLarge
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = stringResource(R.string.settings_about_tech),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Column(modifier = Modifier.padding(24.dp)) {
+                    Text(
+                        text = "PAuxiliary",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_version, version),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    Text(
+                        text = stringResource(R.string.settings_about_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+        }
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_about_tech),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(20.dp)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SettingsSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(18.dp)
+                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            content = content
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.SemiBold
-    )
-    Spacer(Modifier.height(10.dp))
-}
-
-@Composable
-private fun FeatureSwitch(
+private fun FeatureSwitchRow(
+    index: Int,
+    count: Int,
     title: String,
     description: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        ),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(text = title, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Switch(checked = checked, onCheckedChange = onCheckedChange)
-        }
-    }
-    Spacer(Modifier.height(10.dp))
+    SegmentedListItem(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        content = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium
+            )
+        },
+        supportingContent = {
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        },
+        trailingContent = {
+            Switch(checked = checked, onCheckedChange = null)
+        },
+        colors = ListItemDefaults.segmentedColors()
+    )
 }
 
 @Composable
-private fun AlwaysOnRow(title: String, description: String) {
-    Card(
+private fun BlurRadiusRow(radius: Int, onRadiusChange: (Int) -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        ),
-        modifier = Modifier.fillMaxWidth()
+        color = MaterialTheme.colorScheme.surfaceContainer
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(text = title, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = stringResource(R.string.settings_blur_radius),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
                 )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        text = "${radius}dp",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    )
+                }
             }
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = stringResource(R.string.settings_on),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+            Spacer(Modifier.height(4.dp))
+            Slider(
+                value = radius.toFloat(),
+                onValueChange = { onRadiusChange(it.roundToInt()) },
+                valueRange = ModulePrefs.MIN_BLUR_RADIUS.toFloat()..ModulePrefs.MAX_BLUR_RADIUS.toFloat(),
+                steps = ModulePrefs.MAX_BLUR_RADIUS - ModulePrefs.MIN_BLUR_RADIUS - 1
             )
         }
     }
-    Spacer(Modifier.height(10.dp))
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AlwaysOnRow(
+    index: Int,
+    count: Int,
+    title: String,
+    description: String
+) {
+    SegmentedListItem(
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        content = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium
+            )
+        },
+        supportingContent = {
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        },
+        trailingContent = {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_on),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        },
+        colors = ListItemDefaults.segmentedColors()
+    )
 }
