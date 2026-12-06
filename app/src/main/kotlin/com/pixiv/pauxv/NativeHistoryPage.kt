@@ -228,7 +228,8 @@ private fun buildNativeModels(
                     ?: return@Callable null
                 val mapper = if (novel) novelMapper else illustMapper
                 val method = if (novel) novelMethod else illustMethod
-                val model = method.invoke(mapper, dto) ?: return@Callable null
+                val model = synchronized(mapper) { method.invoke(mapper, dto) }
+                    ?: return@Callable null
                 novel to model
             })
         }
@@ -240,7 +241,12 @@ private fun buildNativeModels(
         NativeHistoryModels(
             illusts = results.filter { !it.first }.map { it.second },
             novels = results.filter { it.first }.map { it.second }
-        )
+        ).also {
+            Log.i(
+                TAG,
+                "History: native models illusts=${it.illusts.size} novels=${it.novels.size}"
+            )
+        }
     }.onFailure { Log.e(TAG, "History: native model build failed", it) }
         .getOrNull()
 }
