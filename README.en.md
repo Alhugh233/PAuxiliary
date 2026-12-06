@@ -110,12 +110,14 @@ CI uses `assembleRelease` and uploads the uncompressed APK directly.
 - Pixiv: developed and tested against **6.205.0**; DexKit is used when obfuscated classes/fields change
 - Android: **9.0+** (API 28+); real GPU blur requires Android 12+ (API 31+)
 - LSPosed API: **102**
+- Local history uses MMKV 2.x and requires a 64-bit Pixiv process; on 32-bit processes it falls back to legacy SQLite rows.
 
 ### Third-party open source
 
 - [libxposed](https://github.com/libxposed/api) — Apache-2.0
 - [DexKit](https://github.com/LuckyPray/DexKit) — Apache-2.0 (`Core/` is LGPL-3.0)
 - [AndroidHiddenApiBypass](https://github.com/LSPosed/AndroidHiddenApiBypass) — Apache-2.0
+- [MMKV](https://github.com/Tencent/MMKV) — BSD-3-Clause
 - AndroidX / Jetpack Compose / Material Components — Apache-2.0
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the full notices.

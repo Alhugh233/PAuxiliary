@@ -110,12 +110,14 @@ CI 使用 `assembleRelease` 构建，并直接上传未压缩的 APK。
 - Pixiv: 基于 **6.205.0** 开发与测试；混淆类/字段变化时依赖 DexKit 定位
 - Android: **9.0+**（API 28+）；真正的 GPU 模糊需要 Android 12+（API 31+）
 - LSPosed API: **102**
+- 本地历史使用 MMKV 2.x；需要 64 位 Pixiv 进程，32 位进程会回退读取旧 SQLite 记录。
 
 ### 第三方开源
 
 - [libxposed](https://github.com/libxposed/api) — Apache-2.0
 - [DexKit](https://github.com/LuckyPray/DexKit) — Apache-2.0（`Core/` 目录为 LGPL-3.0）
 - [AndroidHiddenApiBypass](https://github.com/LSPosed/AndroidHiddenApiBypass) — Apache-2.0
+- [MMKV](https://github.com/Tencent/MMKV) — BSD-3-Clause
 - AndroidX / Jetpack Compose / Material Components — Apache-2.0
 
 完整声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

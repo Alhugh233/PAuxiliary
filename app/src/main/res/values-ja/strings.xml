@@ -75,7 +75,7 @@
     <string name="settings_trial_title">トライアル / AB 回避</string>
     <string name="settings_trial_desc">トライアルと AB テストの制限を回避します。</string>
     <string name="settings_about_desc">Pixiv に PID 検索、カバーラベル、R18 ぼかし、作品詳細の拡張を追加します。</string>
-    <string name="settings_about_tech">libxposed、DexKit、Jetpack Compose で構築。</string>
+    <string name="settings_about_tech">libxposed、DexKit、Jetpack Compose、MMKV で構築。</string>
     <string name="settings_version">バージョン %1$s</string>
     <string name="settings_on">常時有効</string>
     <string name="view_details">詳細を表示</string>

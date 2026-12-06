@@ -110,12 +110,14 @@ CI は `assembleRelease` でビルドし、未圧縮の APK を直接アップ�
 - Pixiv: **6.205.0** を基準に開発・テスト。難読化クラス/フィールドが変わった場合は DexKit で特定
 - Android: **9.0+**（API 28+）。実際の GPU ぼかしには Android 12+（API 31+）が必要
 - LSPosed API: **102**
+- ローカル履歴は MMKV 2.x を使用するため、64 ビットの Pixiv プロセスが必要です。32 ビットの場合は旧 SQLite の記録にフォールバックします。
 
 ### サードパーティ製オープンソース
 
 - [libxposed](https://github.com/libxposed/api) — Apache-2.0
 - [DexKit](https://github.com/LuckyPray/DexKit) — Apache-2.0（`Core/` は LGPL-3.0）
 - [AndroidHiddenApiBypass](https://github.com/LSPosed/AndroidHiddenApiBypass) — Apache-2.0
+- [MMKV](https://github.com/Tencent/MMKV) — BSD-3-Clause
 - AndroidX / Jetpack Compose / Material Components — Apache-2.0
 
 完全な声明は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照してください。

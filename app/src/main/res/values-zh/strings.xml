@@ -75,7 +75,7 @@
     <string name="settings_trial_title">试用 / AB 绕过</string>
     <string name="settings_trial_desc">绕过试用和 AB 测试限制。</string>
     <string name="settings_about_desc">为 Pixiv 提供 PID 搜索、封面标签、R18 模糊和作品详情增强。</string>
-    <string name="settings_about_tech">基于 libxposed、DexKit 与 Jetpack Compose 构建。</string>
+    <string name="settings_about_tech">基于 libxposed、DexKit、Jetpack Compose 与 MMKV 构建。</string>
     <string name="settings_version">版本 %1$s</string>
     <string name="settings_on">始终开启</string>
     <string name="view_details">查看详情</string>

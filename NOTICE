@@ -9,5 +9,7 @@ Third-party dependencies:
 - DexKit — Apache 2.0 (dual-licensed under LGPL 3.0 / Apache 2.0)
 - AndroidHiddenApiBypass — Apache 2.0 (LSPosed)
   Copyright (C) 2021-2025 LSPosed
+- MMKV — BSD 3-Clause (Tencent)
+  Copyright (C) 2018 THL A29 Limited, a Tencent company
 - AndroidX / Jetpack Compose / Material Components — Apache 2.0
   Copyright The Android Open Source Project and contributors
