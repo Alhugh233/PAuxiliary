@@ -14,7 +14,7 @@ PAuxiliary is an LSPosed helper module for [Pixiv](https://play.google.com/store
 
 - **Browsing history unlock** — Non-premium accounts can open Pixiv's original browsing history entry. Enabled by default; can be disabled in module settings. The list itself still depends on Pixiv's server response.
 
-- **Local browsing history** — Adds a "Pixiv / Local" switch at the top of the browsing history page. The local tab reuses Pixiv's native history list (`i74` adapter and native item layouts); records are written to MMKV and metadata is filled from the app API on demand. Non-premium accounts open the local tab by default.
+- **Local browsing history** — Adds a "Pixiv / Local" switch at the top of the browsing history page. The local tab reuses Pixiv's native history list (native history adapter and native item layouts); records are written to MMKV and metadata is filled from the app API on demand. Non-premium accounts open the local tab by default.
 The two top tabs only switch the data source: server history or local MMKV; the list UI remains Pixiv's native history page.
 
 - **Cover badges** — Shows `R18`, `R18G`, and `AI` badges at the bottom-left of illust covers. Enabled by default; can be disabled in module settings.
@@ -78,12 +78,12 @@ The two top tabs only switch the data source: server history or local MMKV; the 
 | Trend tag long-press | Trend tag click callback on the search page | DexKit uses `"TrendTag(tag="` / `"SearchIllustAtTrendTag"` to locate the data class and callback; hooks `AbstractComposeView` to detect long presses |
 | M3E dialogs | `ne.create()` / `oe.show()` | DexKit locates `ne`/`je`/`oe`; `create()` reads title, message, buttons, and items; `show()` replaces the native dialog with a Compose M3E dialog |
 | Browsing history unlock | Sidebar navigation item click | Locates `n86.n(MenuItem)`; when non-Premium and the toggle is on, starts `BrowsingHistoryActivity` directly |
-| Local browsing history | `BrowsingHistoryActivity` history screen | Hooks `onCreate` for the Compose M3E switch; hooks `iq0` to write history into MMKV; the local tab uses the host `i74` adapter with native item layouts and maps records to `ce7`/`hg7` via the app API |
+| Local browsing history | `BrowsingHistoryActivity` history screen | Hooks `onCreate` for the Compose M3E switch; local mode reuses the host native history adapter, merges records into MMKV, and maps them to Pixiv native illust/novel models via the app API |
 | Module settings | `MainActivity` sidebar | Finds `NavigationView`, adds a menu item, and opens a full-screen Compose Dialog |
 | Display settings | `MainActivity` sidebar | Finds `NavigationView`, adds a menu item, and opens the web settings |
 | View details | Dialog builder's `create()` | DexKit: `"layout_inflater"` → builder params class → `addInvoke` → builder → `create()` |
 
-Named classes are preferred when available. For obfuscated classes, DexKit bytecode search is preferred, with a fallback to the 6.205.0 direct class/field names.
+Named classes are preferred when available. For obfuscated classes, DexKit bytecode search is preferred, with a fallback to the 6.206.0 direct class/field names.
 
 ### Build
 
@@ -108,7 +108,7 @@ CI uses `assembleRelease` and uploads the uncompressed APK directly.
 
 ### Supported versions
 
-- Pixiv: developed and tested against **6.205.0**; DexKit is used when obfuscated classes/fields change
+- Pixiv: developed and tested against **6.206.0**; DexKit is used when obfuscated classes/fields change
 - Android: **9.0+** (API 28+); real GPU blur requires Android 12+ (API 31+)
 - LSPosed API: **102**
 - Local history uses MMKV 2.x and requires a 64-bit Pixiv process; on 32-bit processes it falls back to legacy SQLite rows.

@@ -14,7 +14,7 @@ PAuxiliary 是适用于 [Pixiv](https://play.google.com/store/apps/details?id=jp
 
 - **浏览记录解锁** — 非高级版也可以打开 Pixiv 原生的浏览记录入口。默认开启，可在模块设置中关闭；列表内容仍取决于 Pixiv 服务端返回。
 
-- **本地浏览记录** — 浏览记录页顶部新增「Pixiv 官方 / 本地」切换。本地页复用 Pixiv 原生历史列表（`i74` adapter 与原生 item 布局）；浏览记录写入 MMKV，作品元数据按需通过 App API 补全。非高级版默认进入本地页。
+- **本地浏览记录** — 浏览记录页顶部新增「Pixiv 官方 / 本地」切换。本地页复用 Pixiv 原生历史列表（原生历史 adapter 与原生 item 布局）；浏览记录写入 MMKV，作品元数据按需通过 App API 补全。非高级版默认进入本地页。
 两个顶栏只切换数据来源：服务端历史 / 本地 MMKV；列表 UI 仍然是 Pixiv 原生历史页。
 
 - **封面特殊标签** — 在插画封面左下角显示 `R18`、`R18G`、`AI` 标签，方便快速识别。默认开启，可在模块设置中关闭。
@@ -78,12 +78,12 @@ PAuxiliary 是适用于 [Pixiv](https://play.google.com/store/apps/details?id=jp
 | 趋势标签长按 | 搜索页趋势标签点击回调 | DexKit 用 `"TrendTag(tag="` / `"SearchIllustAtTrendTag"` 定位数据类与回调；Hook `AbstractComposeView` 判断长按 |
 | M3E 弹窗 | `ne.create()` / `oe.show()` | DexKit 定位 `ne`/`je`/`oe`；`create()` 读取标题、正文、按钮和菜单项，`show()` 时替换为 Compose M3E 弹窗 |
 | 浏览记录解锁 | 侧边栏导航 item 点击 | 定位 `n86.n(MenuItem)`；非 Premium 且开关开启时直接启动 `BrowsingHistoryActivity` |
-| 本地浏览记录 | `BrowsingHistoryActivity` 浏览记录页 | Hook `onCreate` 注入 Compose M3E 双段切换；Hook `iq0` 将浏览记录写入 MMKV，本地页使用宿主 `i74` adapter + 原生 item 布局，并通过 App API 映射为 `ce7`/`hg7` |
+| 本地浏览记录 | `BrowsingHistoryActivity` 浏览记录页 | Hook `onCreate` 注入 Compose M3E 双段切换；本地模式直接复用宿主原生历史 adapter，记录合并进 MMKV，并通过 App API 映射为 Pixiv 原生插画/小说模型 |
 | 模块设置 | `MainActivity` 侧边栏 | 查找 `NavigationView`，添加菜单项并打开 Compose 全屏 Dialog |
 | 显示设置 | `MainActivity` 侧边栏 | 查找 `NavigationView`，添加菜单项并打开网页设置 |
 | 查看详情 | 对话框 builder 的 `create()` | DexKit: `"layout_inflater"` → builder 参数类 → `addInvoke` → builder → `create()` |
 
-可定位的类优先使用直接类名；混淆类优先使用 DexKit 字节码搜索，失败后回退到 6.205.0 的直接类名/字段。
+可定位的类优先使用直接类名；混淆类优先使用 DexKit 字节码搜索，失败后回退到 6.206.0 的直接类名/字段。
 
 ### 构建
 
@@ -108,7 +108,7 @@ CI 使用 `assembleRelease` 构建，并直接上传未压缩的 APK。
 
 ### 支持版本
 
-- Pixiv: 基于 **6.205.0** 开发与测试；混淆类/字段变化时依赖 DexKit 定位
+- Pixiv: 基于 **6.206.0** 开发与测试；混淆类/字段变化时依赖 DexKit 定位
 - Android: **9.0+**（API 28+）；真正的 GPU 模糊需要 Android 12+（API 31+）
 - LSPosed API: **102**
 - 本地历史使用 MMKV 2.x；需要 64 位 Pixiv 进程，32 位进程会回退读取旧 SQLite 记录。

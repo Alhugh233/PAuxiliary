@@ -139,6 +139,7 @@ class ModuleMain : XposedModule() {
         // Add the local-history tab to Pixiv's browsing history screen.
         installHistoryPage(cl, bridge, moduleApk)
         installHistoryBackendHook(cl)
+        installHistoryRecorder(cl, moduleApk)
 
         // PID search — direct class name first, DexKit fallback if it changes.
         installPidSegment(cl, bridge)
@@ -184,7 +185,7 @@ class ModuleMain : XposedModule() {
     )
 
     private fun findSegmentClass(classLoader: ClassLoader, bridge: DexKitBridge?): Class<*>? {
-        // SegmentedLayout is unobfuscated in 6.205.0; DexKit is the safety net.
+        // SegmentedLayout is unobfuscated in 6.206.0; DexKit is the safety net.
         try {
             return classLoader.loadClass(SEARCH_SEGMENT_CLASS)
         } catch (e: Throwable) {
@@ -2885,6 +2886,34 @@ class ModuleMain : XposedModule() {
         }
     }
 
+    private fun installHistoryRecorder(classLoader: ClassLoader, moduleApk: String) {
+        try {
+            // 6.206.0: oq0.a(pq0, Continuation) inserts a local history row.
+            val cls = runCatching { classLoader.loadClass("defpackage.oq0") }
+                .getOrElse { classLoader.loadClass("defpackage.iq0") }
+            val method = cls.declaredMethods.firstOrNull {
+                it.name == "a" && it.parameterCount == 2 &&
+                    it.parameterTypes[0].name.endsWith("q0")
+            } ?: run {
+                Log.w(TAG, "History: recorder method not found in ${cls.name}")
+                return
+            }
+            hook(method).intercept { chain ->
+                runCatching {
+                    chain.getArg(0)?.let {
+                        HistoryMmkv.record(currentApplication(), moduleApk, it)
+                    }
+                }.onFailure {
+                    Log.w(TAG, "History: MMKV record hook failed: ${it.message}")
+                }
+                chain.proceed()
+            }
+            Log.i(TAG, "History: MMKV recorder installed (${cls.name}.${method.name})")
+        } catch (e: Throwable) {
+            Log.e(TAG, "History: MMKV recorder hook failed", e)
+        }
+    }
+
     // ================================================================
     // Display Setting — add an item to Pixiv's NavigationView sidebar
     // ================================================================
@@ -2976,7 +3005,7 @@ class ModuleMain : XposedModule() {
                 try {
                     parent.javaClass.getMethod("closeDrawers").invoke(parent)
                 } catch (e: Throwable) {
-                    // R8 renames DrawerLayout.closeDrawers() in 6.205.0; the
+                    // R8 renames DrawerLayout.closeDrawers() in 6.206.0; the
                     // internal closeDrawers(boolean) is still available as d(Z).
                     try {
                         parent.javaClass

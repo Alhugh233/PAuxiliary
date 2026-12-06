@@ -98,7 +98,7 @@ internal object PidSearchClient {
         val token = accessToken(context) ?: return null
         val appVersion = runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        }.getOrNull()?.takeIf { it.isNotBlank() } ?: "6.205.0"
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: "6.206.0"
         return requestHeaders(token, appVersion)
     }
 

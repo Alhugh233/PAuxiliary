@@ -42,7 +42,7 @@ internal object PidImageLoader {
             setRequestProperty("Referer", "https://app-api.pixiv.net/")
             setRequestProperty(
                 "User-Agent",
-                "PixivAndroidApp/6.205.0 (Android ${Build.VERSION.RELEASE})"
+                "PixivAndroidApp/6.206.0 (Android ${Build.VERSION.RELEASE})"
             )
             setRequestProperty("Accept", "image/*")
         }

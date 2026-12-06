@@ -112,8 +112,8 @@ internal object HistoryMmkv {
     }
 
     /**
-     * Mirror a jq0 (host local-history model) without depending on its class
-     * from the module. Field names are stable for Pixiv 6.205.0.
+     * Mirror a host local-history model (6.206.0: pq0) without depending on
+     * its class from the module. Field names b..g are stable for that build.
      */
     fun record(context: Context?, moduleApk: String, model: Any) {
         runCatching {

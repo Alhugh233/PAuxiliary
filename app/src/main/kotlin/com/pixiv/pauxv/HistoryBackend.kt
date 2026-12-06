@@ -233,10 +233,7 @@ internal class HistoryBackendController(
         synchronized(hooked) {
             if (!hooked.add(cls.name)) return
         }
-        for (method in cls.declaredMethods) {
-            if (method.parameterCount != 1) continue
-            if (method.name != "a" && method.name != "e") continue
-            if (!List::class.java.isAssignableFrom(method.parameterTypes[0])) continue
+        for (method in collectionInsertMethods(cls)) {
             runCatching { hooker(method) }
                 .onFailure { Log.w(TAG, "History: adapter append hook failed: ${it.message}") }
         }
@@ -261,7 +258,7 @@ internal class HistoryBackendController(
         // Method names are obfuscated per release, so discover every method
         // that accepts a collection and pick by declaration order (illust
         // insert is declared before novel insert in Pixiv's history adapter).
-        val candidates = insertCandidates(adapter.javaClass)
+        val candidates = collectionInsertMethods(adapter.javaClass)
         if (candidates.isEmpty()) {
             Log.w(
                 TAG,
@@ -277,10 +274,14 @@ internal class HistoryBackendController(
             candidates.firstOrNull { genericArgument(it) == type }
         }
         val method = byModel ?: when {
-            novel -> candidates.firstOrNull { it.name == "e" }
+            // 6.206.0 uses f()/i(); older builds used a()/e().
+            novel -> candidates.firstOrNull { it.name == "i" }
+                ?: candidates.firstOrNull { it.name == "e" }
                 ?: candidates.getOrNull(1)
                 ?: candidates[0]
-            else -> candidates.firstOrNull { it.name == "a" } ?: candidates[0]
+            else -> candidates.firstOrNull { it.name == "f" }
+                ?: candidates.firstOrNull { it.name == "a" }
+                ?: candidates[0]
         }
         Log.i(
             TAG,
@@ -296,25 +297,6 @@ internal class HistoryBackendController(
         val parameter = method.genericParameterTypes.firstOrNull() as? ParameterizedType
             ?: return null
         return parameter.actualTypeArguments.firstOrNull() as? Class<*>
-    }
-
-    private fun insertCandidates(cls: Class<*>): List<Method> {
-        val result = ArrayList<Method>()
-        var current: Class<*>? = cls
-        while (current != null && current != Any::class.java) {
-            for (method in current.declaredMethods) {
-                if (method.parameterCount != 1) continue
-                if (method.returnType != Void.TYPE) continue
-                if (Modifier.isStatic(method.modifiers)) continue
-                if (method.isBridge || method.isSynthetic) continue
-                val type = method.parameterTypes[0]
-                if (type == Any::class.java) continue
-                if (!type.isAssignableFrom(ArrayList::class.java)) continue
-                result.add(method)
-            }
-            current = current.superclass
-        }
-        return result
     }
 
     private fun takeSnapshot(adapter: Any, novel: Boolean): AdapterSnapshot {
@@ -369,20 +351,47 @@ private data class NativeHistoryModels(
     val novelType: Class<*>?
 )
 
-private fun isHistoryAdapter(cls: Class<*>): Boolean {
+/** Methods that append a page of items: void foo(Collection/List). */
+private fun collectionInsertMethods(cls: Class<*>): List<Method> {
+    val result = ArrayList<Method>()
     var current: Class<*>? = cls
-    var illust = false
-    var novel = false
     while (current != null && current != Any::class.java) {
         for (method in current.declaredMethods) {
             if (method.parameterCount != 1) continue
-            if (!List::class.java.isAssignableFrom(method.parameterTypes[0])) continue
-            if (method.name == "a") illust = true
-            if (method.name == "e") novel = true
+            if (method.returnType != Void.TYPE) continue
+            if (Modifier.isStatic(method.modifiers)) continue
+            if (method.isBridge || method.isSynthetic) continue
+            val type = method.parameterTypes[0]
+            if (type == Any::class.java) continue
+            if (!type.isAssignableFrom(ArrayList::class.java)) continue
+            result.add(method)
         }
         current = current.superclass
     }
-    return illust && novel
+    return result
+}
+
+private fun isHistoryAdapter(cls: Class<*>): Boolean {
+    // 6.206.0: defpackage.p84 with f(List)/i(List); 6.205.0: i74.
+    if (cls.name == "defpackage.p84" || cls.name == "defpackage.i74") return true
+    if (collectionInsertMethods(cls).size < 2) return false
+    // Future builds: require the screen-type enum carried by the adapter.
+    var current: Class<*>? = cls
+    while (current != null && current != Any::class.java) {
+        for (field in current.declaredFields) {
+            val type = field.type
+            if (!type.isEnum) continue
+            val constants = type.enumConstants ?: continue
+            if (constants.any {
+                    (it as? Enum<*>)?.name?.contains("BROWSING_HISTORY") == true
+                }
+            ) {
+                return true
+            }
+        }
+        current = current.superclass
+    }
+    return false
 }
 
 private fun findMapperClass(
@@ -511,7 +520,7 @@ private fun buildNativeModels(
             bridge,
             classLoader,
             illustDtoName,
-            "defpackage.he7"
+            "defpackage.uf7"
         )?.let {
             instantiate(it) ?: graph?.let { g ->
                 runCatching { providerValue(g, "Q2") }.getOrNull()
@@ -521,7 +530,7 @@ private fun buildNativeModels(
             bridge,
             classLoader,
             novelDtoName,
-            "defpackage.lg7"
+            "defpackage.yh7"
         )?.let {
             instantiate(it) ?: graph?.let { g ->
                 runCatching { providerValue(g, "S2") }.getOrNull()

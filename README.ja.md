@@ -14,7 +14,7 @@ PAuxiliary は [Pixiv](https://play.google.com/store/apps/details?id=jp.pxv.andr
 
 - **閲覧履歴の解放** — プレミアムでなくても Pixiv 標準の閲覧履歴入口を開けます。初期状態は有効で、モジュール設定から無効にできます。一覧の内容は Pixiv サーバーの応答に依存します。
 
-- **ローカル閲覧履歴** — 閲覧履歴ページ上部に「Pixiv / ローカル」の切り替えを追加します。ローカルタブは Pixiv 標準の履歴リスト（`i74` adapter と標準 item レイアウト）を再利用し、履歴は MMKV に保存、作品メタデータは必要に応じて App API から補完します。非プレミアムアカウントでは初期状態でローカルタブを表示します。
+- **ローカル閲覧履歴** — 閲覧履歴ページ上部に「Pixiv / ローカル」の切り替えを追加します。ローカルタブは Pixiv 標準の履歴リスト（標準履歴 adapter と標準 item レイアウト）を再利用し、履歴は MMKV に保存、作品メタデータは必要に応じて App API から補完します。非プレミアムアカウントでは初期状態でローカルタブを表示します。
 上部の 2 つのタブはデータソース（サーバー履歴 / ローカル MMKV）だけを切り替え、リスト UI は Pixiv 標準の閲覧履歴ページのままです。
 
 - **カバーラベル** — イラストカバーの左下に `R18`、`R18G`、`AI` ラベルを表示します。初期状態は有効で、モジュール設定から無効にできます。
@@ -78,12 +78,12 @@ PAuxiliary は [Pixiv](https://play.google.com/store/apps/details?id=jp.pxv.andr
 | トレンドタグ長押し | 検索ページのトレンドタグクリックコールバック | DexKit の `"TrendTag(tag="` / `"SearchIllustAtTrendTag"` でデータクラスとコールバックを特定；`AbstractComposeView` をフックして長押しを判定 |
 | M3E ダイアログ | `ne.create()` / `oe.show()` | DexKit で `ne`/`je`/`oe` を特定；`create()` でタイトル、本文、ボタン、メニュー項目を読み取り、`show()` 時に Compose M3E ダイアログへ置き換え |
 | 閲覧履歴の解放 | サイドバーのナビゲーション項目クリック | `n86.n(MenuItem)` を特定；非プレミアムかつスイッチが有効なら `BrowsingHistoryActivity` を直接起動 |
-| ローカル閲覧履歴 | `BrowsingHistoryActivity` 閲覧履歴ページ | `onCreate` で Compose M3E の切り替えを注入；`iq0` をフックして履歴を MMKV に保存；ローカルタブは宿主の `i74` adapter と標準 item レイアウトを使用し、App API 経由で `ce7`/`hg7` に変換 |
+| ローカル閲覧履歴 | `BrowsingHistoryActivity` 閲覧履歴ページ | `onCreate` で Compose M3E の切り替えを注入；ローカルモードは宿主の標準履歴 adapter を再利用し、履歴を MMKV に統合、App API 経由で Pixiv 標準のイラスト/小説モデルに変換 |
 | モジュール設定 | `MainActivity` サイドバー | `NavigationView` を探し、メニュー項目を追加して全画面 Compose Dialog を開く |
 | 表示設定 | `MainActivity` サイドバー | `NavigationView` を探し、メニュー項目を追加して Web 設定を開く |
 | 詳細を表示 | ダイアログ builder の `create()` | DexKit：`"layout_inflater"` → builder パラメータクラス → `addInvoke` → builder → `create()` |
 
-特定できるクラスは直接クラス名を優先します。難読化クラスは DexKit のバイトコード検索を優先し、失敗時は 6.205.0 の直接クラス名/フィールド名にフォールバックします。
+特定できるクラスは直接クラス名を優先します。難読化クラスは DexKit のバイトコード検索を優先し、失敗時は 6.206.0 の直接クラス名/フィールド名にフォールバックします。
 
 ### ビルド
 
@@ -108,7 +108,7 @@ CI は `assembleRelease` でビルドし、未圧縮の APK を直接アップ�
 
 ### 対応バージョン
 
-- Pixiv: **6.205.0** を基準に開発・テスト。難読化クラス/フィールドが変わった場合は DexKit で特定
+- Pixiv: **6.206.0** を基準に開発・テスト。難読化クラス/フィールドが変わった場合は DexKit で特定
 - Android: **9.0+**（API 28+）。実際の GPU ぼかしには Android 12+（API 31+）が必要
 - LSPosed API: **102**
 - ローカル履歴は MMKV 2.x を使用するため、64 ビットの Pixiv プロセスが必要です。32 ビットの場合は旧 SQLite の記録にフォールバックします。
