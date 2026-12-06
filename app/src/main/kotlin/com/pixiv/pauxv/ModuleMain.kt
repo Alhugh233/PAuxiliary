@@ -138,6 +138,7 @@ class ModuleMain : XposedModule() {
         installHistoryUnlock(cl, bridge)
         // Add the local-history tab to Pixiv's browsing history screen.
         installHistoryPage(cl, bridge, moduleApk)
+        installHistoryBackendHook(cl)
         installHistoryRecorder(cl, moduleApk)
 
         // PID search — direct class name first, DexKit fallback if it changes.
@@ -153,7 +154,8 @@ class ModuleMain : XposedModule() {
             installTrialHook(bridge, cl)
             installAbTestHook(bridge, cl)
             installWorkDetailHook(bridge, cl)
-            bridge.close()
+            // Keep the bridge alive: the browsing-history backend resolves its
+            // native adapter/model mappers lazily when the history page opens.
             Log.i(TAG, "DexKit hooks installed")
         } else {
             Log.w(TAG, "DexKit unavailable, using fallback")
@@ -2819,28 +2821,22 @@ class ModuleMain : XposedModule() {
         tagHistoryComposeOwner(activity, owner)
         val startLocal = !isPremiumAccount()
 
-        val localPage = NativeHistoryPage(
+        val controller = HistoryBackendController(
             activity = activity,
             classLoader = activity.classLoader,
             bridge = bridge,
             moduleApk = moduleApk,
-            emptyText = str(
-                activity,
-                R.string.history_local_empty,
-                "No local browsing history"
-            )
+            container = container
         )
-        val localView = localPage.view
+        HistoryBackendRegistry.controller = controller
+
         val modeBar = createHistoryModeBar(
             activity = activity,
             owner = owner,
             hostContext = activity,
             moduleResources = resources,
             initialLocal = startLocal,
-            onSelect = { local ->
-                if (local) localPage.load()
-                applyHistoryMode(localView, segmented, local)
-            }
+            onSelect = { local -> controller.setLocal(local) }
         )
 
         val index = segmented?.let { appBar.indexOfChild(it) }
@@ -2853,33 +2849,33 @@ class ModuleMain : XposedModule() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
         )
-        container.addView(
-            localView,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
-        // The history fragments are usually committed after onCreate returns.
-        // Keep the local page above them when they are added later.
-        container.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
-            override fun onChildViewAdded(parent: View, child: View) {
-                if (child !== localView && localView.visibility == View.VISIBLE) {
-                    localView.bringToFront()
-                }
-            }
-
-            override fun onChildViewRemoved(parent: View, child: View) = Unit
-        })
-        applyHistoryMode(localView, segmented, startLocal)
-        if (startLocal) localPage.load()
-        Log.i(TAG, "History: local tab installed (local=$startLocal)")
+        controller.start(startLocal)
+        Log.i(TAG, "History: backend switch installed (local=$startLocal)")
     }
 
-    private fun applyHistoryMode(localView: View, segmented: View?, local: Boolean) {
-        localView.visibility = if (local) View.VISIBLE else View.GONE
-        segmented?.visibility = if (local) View.GONE else View.VISIBLE
-        if (local) localView.bringToFront()
+    private fun installHistoryBackendHook(classLoader: ClassLoader) {
+        try {
+            val recyclerClass = classLoader.loadClass(
+                "androidx.recyclerview.widget.RecyclerView"
+            )
+            val adapterClass = classLoader.loadClass(
+                "androidx.recyclerview.widget.RecyclerView\$Adapter"
+            )
+            val setAdapter = recyclerClass.getMethod("setAdapter", adapterClass)
+            hook(setAdapter).intercept { chain ->
+                val view = chain.thisObject as? View
+                val requested = chain.getArg(0)
+                val replacement = HistoryBackendRegistry.onAdapterSet(view, requested)
+                if (replacement != null) {
+                    chain.proceed(arrayOf<Any>(replacement))
+                } else {
+                    chain.proceed()
+                }
+            }
+            Log.i(TAG, "History: RecyclerView adapter hook installed")
+        } catch (e: Throwable) {
+            Log.e(TAG, "History: RecyclerView adapter hook failed", e)
+        }
     }
 
 

@@ -1,85 +1,96 @@
 package com.pixiv.pauxv
 
 import android.app.Activity
-import android.content.Context
 import android.util.Log
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
-import android.widget.ProgressBar
-import android.widget.TextView
 import java.lang.reflect.Method
+import java.util.Collections
+import java.util.WeakHashMap
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.luckypray.dexkit.DexKitBridge
 
+internal object HistoryBackendRegistry {
+    @Volatile
+    var controller: HistoryBackendController? = null
+
+    fun onAdapterSet(view: View?, adapter: Any?): Any? {
+        return controller?.onAdapterSet(view, adapter)
+    }
+}
+
 /**
- * Native browsing-history page.
- *
- * Pixiv's own i74 adapter only accepts its internal ce7/hg7 models. We keep
- * the exact native item views and adapter, fetch the metadata for local IDs,
- * and let Pixiv's own DTO -> domain mappers build those models.
+ * Swaps the data backend of Pixiv's existing history list without changing the
+ * native UI. The host fragment supplies the server adapter; this controller
+ * replaces it with an i74 adapter filled from MMKV while local mode is active.
  */
-internal class NativeHistoryPage(
+internal class HistoryBackendController(
     private val activity: Activity,
     private val classLoader: ClassLoader,
     private val bridge: DexKitBridge?,
     private val moduleApk: String,
-    private val emptyText: String
+    private val container: ViewGroup
 ) {
-    val view: View
-    private val recycler: View?
-    private val progress = ProgressBar(activity).apply { isIndeterminate = true }
-    private val empty = TextView(activity).apply {
-        text = emptyText
-        gravity = Gravity.CENTER
-        visibility = View.GONE
-    }
-    private val adapter: Any?
-    private var started = false
+    private var local = false
+    private var localReady = false
+    private var loading = false
+    private val historyViews = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
+    private val officialAdapters = WeakHashMap<View, Any>()
 
-    init {
-        val root = FrameLayout(activity)
-        recycler = createRecyclerView(activity, classLoader)
-        if (recycler != null) {
-            root.addView(
-                recycler,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-            )
-        }
-        root.addView(
-            progress,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER
-            )
-        )
-        root.addView(
-            empty,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER
-            )
-        )
-        adapter = createNativeAdapter(activity, classLoader, bridge)
-        val currentRecycler = recycler
-        val currentAdapter = adapter
-        if (currentRecycler != null && currentAdapter != null) {
-            setAdapter(currentRecycler, classLoader, currentAdapter)
-        }
-        view = root
+    private val localIllust: Any? by lazy {
+        createNativeAdapter(activity, classLoader, bridge, novel = false)
+    }
+    private val localNovel: Any? by lazy {
+        createNativeAdapter(activity, classLoader, bridge, novel = true)
     }
 
-    fun load() {
-        if (started) return
-        started = true
+    fun start(initialLocal: Boolean) {
+        local = initialLocal
+        scanExistingViews(container)
+        if (initialLocal) ensureLocal()
+    }
+
+    fun setLocal(selected: Boolean) {
+        local = selected
+        if (selected) {
+            if (localReady) applyLocal() else ensureLocal()
+        } else {
+            restoreOfficial()
+        }
+    }
+
+    fun onAdapterSet(view: View?, adapter: Any?): Any? {
+        if (view == null || !isHistoryView(view)) return null
+        historyViews.add(view)
+        if (localReady && isLocalAdapter(adapter)) return null
+        if (adapter != null) officialAdapters[view] = adapter
+        if (!local || !localReady) return null
+        return localAdapterFor(adapter)
+    }
+
+    private fun scanExistingViews(view: View) {
+        if (view.javaClass.name == "androidx.recyclerview.widget.RecyclerView") {
+            val adapter = runCatching {
+                view.javaClass.getMethod("getAdapter").invoke(view)
+            }.getOrNull()
+            onAdapterSet(view, adapter)
+            if (local && localReady) {
+                localAdapterFor(adapter)?.let { setRecyclerAdapter(view, classLoader, it) }
+            }
+            return
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                scanExistingViews(view.getChildAt(i))
+            }
+        }
+    }
+
+    private fun ensureLocal() {
+        if (loading || localReady) return
+        loading = true
         Thread {
             val entries = runCatching {
                 HistoryMmkv.load(activity, moduleApk).take(120)
@@ -87,29 +98,95 @@ internal class NativeHistoryPage(
             val models = buildNativeModels(activity, classLoader, bridge, entries)
             activity.runOnUiThread {
                 if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
-                val currentAdapter = adapter
-                if (currentAdapter != null && models != null) {
-                    runCatching {
-                        addIllusts(currentAdapter, models.illusts)
-                    }.onFailure { Log.e(TAG, "History: native illust feed failed", it) }
-                    runCatching {
-                        setNovelFeedContext(currentAdapter, classLoader, bridge)
-                        addNovels(currentAdapter, models.novels)
-                    }.onFailure { Log.e(TAG, "History: native novel feed failed", it) }
+                if (models != null) {
+                    localIllust?.let {
+                        runCatching { addIllusts(it, models.illusts) }
+                            .onFailure { e -> Log.e(TAG, "History: local illust feed failed", e) }
+                    }
+                    localNovel?.let {
+                        runCatching {
+                            setNovelFeedContext(it, classLoader, bridge)
+                            addNovels(it, models.novels)
+                        }.onFailure { e -> Log.e(TAG, "History: local novel feed failed", e) }
+                    }
                 }
-                progress.visibility = View.GONE
-                if (
-                    currentAdapter == null ||
-                    models == null ||
-                    (models.illusts.isEmpty() && models.novels.isEmpty())
-                ) {
-                    empty.visibility = View.VISIBLE
-                }
+                localReady = true
+                loading = false
+                if (local) applyLocal()
             }
         }.start()
     }
-}
 
+    private fun applyLocal() {
+        for (view in historyViews) {
+            val original = officialAdapters[view] ?: continue
+            val localAdapter = localAdapterFor(original) ?: continue
+            setRecyclerAdapter(view, classLoader, localAdapter)
+            updateEmptyOverlay(itemCount(localAdapter))
+        }
+    }
+
+    private fun restoreOfficial() {
+        for (view in historyViews) {
+            val original = officialAdapters[view] ?: continue
+            setRecyclerAdapter(view, classLoader, original)
+            updateEmptyOverlay(itemCount(original))
+        }
+    }
+
+    private fun itemCount(adapter: Any?): Int {
+        if (adapter == null) return 0
+        return runCatching {
+            adapter.javaClass.getMethod("getItemCount").invoke(adapter) as? Int ?: 0
+        }.getOrDefault(0)
+    }
+
+    private fun updateEmptyOverlay(count: Int) {
+        val visibility = if (count > 0) View.GONE else View.VISIBLE
+        findViewsByClass(
+            container,
+            "jp.pxv.android.feature.component.androidview.overlay.InfoOverlayView"
+        ).forEach { it.visibility = visibility }
+    }
+
+    private fun findViewsByClass(view: View, className: String): List<View> {
+        val result = ArrayList<View>()
+        fun walk(current: View) {
+            if (current.javaClass.name == className) result.add(current)
+            if (current is ViewGroup) {
+                for (i in 0 until current.childCount) walk(current.getChildAt(i))
+            }
+        }
+        walk(view)
+        return result
+    }
+
+    private fun localAdapterFor(original: Any?): Any? {
+        return if (isNovelAdapter(original)) localNovel else localIllust
+    }
+
+    private fun isNovelAdapter(adapter: Any?): Boolean {
+        if (adapter == null) return false
+        return runCatching {
+            val field = adapter.javaClass.getDeclaredField("t").apply { isAccessible = true }
+            val kg = field.get(adapter)
+            (kg as? Enum<*>)?.name?.contains("NOVEL") == true
+        }.getOrDefault(false)
+    }
+
+    private fun isLocalAdapter(adapter: Any?): Boolean {
+        return adapter != null && (adapter === localIllust || adapter === localNovel)
+    }
+
+    private fun isHistoryView(view: View): Boolean {
+        var parent = view.parent
+        while (parent != null) {
+            if (parent === container) return true
+            parent = parent.parent
+        }
+        return false
+    }
+}
 
 private const val TAG = "PAuxiliary"
 
@@ -266,41 +343,11 @@ private fun instantiate(cls: Class<*>, depth: Int): Any? {
     return ctor.newInstance(*args.toTypedArray())
 }
 
-private fun createRecyclerView(activity: Activity, classLoader: ClassLoader): View? {
-    return runCatching {
-        val recyclerClass = Class.forName(
-            "androidx.recyclerview.widget.RecyclerView",
-            false,
-            classLoader
-        )
-        val recycler = recyclerClass
-            .getConstructor(Context::class.java)
-            .newInstance(activity) as View
-        val layoutManagerClass = Class.forName(
-            "androidx.recyclerview.widget.LinearLayoutManager",
-            false,
-            classLoader
-        )
-        val layoutManager = layoutManagerClass
-            .getConstructor(Context::class.java)
-            .newInstance(activity)
-        val recyclerLayoutManagerClass = Class.forName(
-            "androidx.recyclerview.widget.RecyclerView\$LayoutManager",
-            false,
-            classLoader
-        )
-        recyclerClass
-            .getMethod("setLayoutManager", recyclerLayoutManagerClass)
-            .invoke(recycler, layoutManager)
-        recycler
-    }.onFailure { Log.e(TAG, "History: native RecyclerView unavailable", it) }
-        .getOrNull()
-}
-
 private fun createNativeAdapter(
     activity: Activity,
     classLoader: ClassLoader,
-    bridge: DexKitBridge?
+    bridge: DexKitBridge?,
+    novel: Boolean
 ): Any? {
     return runCatching {
         val adapterClass = findHistoryAdapterClass(bridge, classLoader)
@@ -313,26 +360,34 @@ private fun createNativeAdapter(
         val lifecycle = activity.javaClass
             .getMethod("getLifecycle")
             .invoke(activity)
+        val kgName = if (novel) {
+            "BROWSING_HISTORY_NOVEL"
+        } else {
+            "BROWSING_HISTORY_ILLUST_MANGA"
+        }
+        val kgMarker = if (novel) "BrowsingHistoryNovel" else "BrowsingHistoryIllustManga"
         val kgClass = findEnumClass(
             bridge,
             classLoader,
-            "BrowsingHistoryIllustManga",
-            "BROWSING_HISTORY_ILLUST_MANGA",
+            kgMarker,
+            kgName,
             "defpackage.kg"
         ) ?: error("kg enum not found")
-        val kg = enumValue(kgClass, "BROWSING_HISTORY_ILLUST_MANGA")
+        val kg = enumValue(kgClass, kgName)
         val constructor = adapterClass.constructors.firstOrNull {
             it.parameterCount == 4 &&
                 it.parameterTypes[2].isEnum &&
                 it.parameterTypes[3].name == screenClass.name
         } ?: error("History adapter constructor not found")
         constructor.isAccessible = true
-        constructor.newInstance(activity, lifecycle, kg, null)
+        val adapter = constructor.newInstance(activity, lifecycle, kg, null)
+        if (novel) setNovelFeedContext(adapter, classLoader, bridge)
+        adapter
     }.onFailure { Log.e(TAG, "History: native i74 adapter unavailable", it) }
         .getOrNull()
 }
 
-private fun setAdapter(recyclerView: View, classLoader: ClassLoader, adapter: Any) {
+private fun setRecyclerAdapter(recyclerView: View, classLoader: ClassLoader, adapter: Any) {
     val adapterClass = Class.forName(
         "androidx.recyclerview.widget.RecyclerView\$Adapter",
         false,
