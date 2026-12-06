@@ -139,8 +139,6 @@ class ModuleMain : XposedModule() {
         // Add the local-history tab to Pixiv's browsing history screen.
         installHistoryPage(cl, bridge, moduleApk)
         installHistoryBackendHook(cl)
-        installHistoryRecorder(cl, moduleApk)
-        installJq0Recorder(cl, moduleApk)
 
         // PID search — direct class name first, DexKit fallback if it changes.
         installPidSegment(cl, bridge)
@@ -2855,83 +2853,35 @@ class ModuleMain : XposedModule() {
     }
 
     private fun installHistoryBackendHook(classLoader: ClassLoader) {
-        try {
-            val recyclerClass = classLoader.loadClass(
-                "androidx.recyclerview.widget.RecyclerView"
-            )
-            val adapterClass = classLoader.loadClass(
-                "androidx.recyclerview.widget.RecyclerView\$Adapter"
-            )
-            val setAdapter = recyclerClass.getMethod("setAdapter", adapterClass)
-            hook(setAdapter).intercept { chain ->
-                val view = chain.thisObject as? View
-                val requested = chain.getArg(0)
-                val replacement = HistoryBackendRegistry.onAdapterSet(view, requested)
-                if (replacement != null) {
-                    chain.proceed(arrayOf<Any>(replacement))
+        HistoryBackendRegistry.hookMethod = { method ->
+            hook(method).intercept { chain ->
+                if (HistoryBackendRegistry.onAppend(chain.thisObject)) {
+                    // Local mode: drop the server page so the two backends do
+                    // not mix inside the same native adapter.
+                    chain.proceed(arrayOf<Any>(emptyList<Any>()))
                 } else {
                     chain.proceed()
                 }
             }
+        }
+        try {
+            val recyclerClass = classLoader.loadClass(
+                "androidx.recyclerview.widget.RecyclerView"
+            )
+            // RecyclerView.Adapter is obfuscated (androidx.recyclerview.widget.h),
+            // so resolve setAdapter by name instead of by parameter type.
+            val setAdapter = recyclerClass.methods.firstOrNull {
+                it.name == "setAdapter" && it.parameterCount == 1
+            } ?: error("setAdapter not found")
+            hook(setAdapter).intercept { chain ->
+                val view = chain.thisObject as? View
+                val requested = chain.getArg(0)
+                HistoryBackendRegistry.onAdapterSet(view, requested)
+                chain.proceed()
+            }
             Log.i(TAG, "History: RecyclerView adapter hook installed")
         } catch (e: Throwable) {
             Log.e(TAG, "History: RecyclerView adapter hook failed", e)
-        }
-    }
-
-
-    private fun installJq0Recorder(classLoader: ClassLoader, moduleApk: String) {
-        try {
-            val cls = classLoader.loadClass("defpackage.jq0")
-            val ctor = cls.declaredConstructors.firstOrNull {
-                it.parameterCount == 7
-            } ?: run {
-                Log.w(TAG, "History: jq0 constructor not found")
-                return
-            }
-            hook(ctor).intercept { chain ->
-                val result = chain.proceed()
-                runCatching {
-                    val model = chain.thisObject
-                    if (model != null) {
-                        HistoryMmkv.record(currentApplication(), moduleApk, model)
-                    }
-                }.onFailure {
-                    Log.w(TAG, "History: MMKV jq0 record failed: ${it.message}")
-                }
-                result
-            }
-            Log.i(TAG, "History: MMKV jq0 recorder installed")
-        } catch (e: Throwable) {
-            Log.e(TAG, "History: MMKV jq0 recorder hook failed", e)
-        }
-    }
-
-    private fun installHistoryRecorder(classLoader: ClassLoader, moduleApk: String) {
-        try {
-            val cls = classLoader.loadClass("defpackage.iq0")
-            val method = cls.declaredMethods.firstOrNull {
-                it.name == "a" && it.parameterCount == 2
-            }
-            if (method == null) {
-                Log.w(TAG, "History: iq0 insert method not found")
-                return
-            }
-            hook(method).intercept { chain ->
-                val result = chain.proceed()
-                val model = chain.getArg(0)
-                if (model != null) {
-                    runCatching {
-                        HistoryMmkv.record(currentApplication(), moduleApk, model)
-                    }.onFailure {
-                        Log.w(TAG, "History: MMKV record hook failed: ${it.message}")
-                    }
-                }
-                result
-            }
-            Log.i(TAG, "History: MMKV recorder installed (${cls.name}.${method.name})")
-        } catch (e: Throwable) {
-            Log.e(TAG, "History: MMKV recorder hook failed", e)
         }
     }
 
