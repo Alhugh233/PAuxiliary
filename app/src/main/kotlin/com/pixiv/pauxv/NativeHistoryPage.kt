@@ -66,8 +66,10 @@ internal class NativeHistoryPage(
             )
         )
         adapter = createNativeAdapter(activity, classLoader)
-        if (recycler != null && adapter != null) {
-            setAdapter(recycler, classLoader, adapter)
+        val currentRecycler = recycler
+        val currentAdapter = adapter
+        if (currentRecycler != null && currentAdapter != null) {
+            setAdapter(currentRecycler, classLoader, currentAdapter)
         }
         view = root
     }
@@ -82,14 +84,15 @@ internal class NativeHistoryPage(
             val models = buildNativeModels(activity, classLoader, entries)
             activity.runOnUiThread {
                 if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
-                if (adapter != null && models != null) {
+                val currentAdapter = adapter
+                if (currentAdapter != null && models != null) {
                     runCatching {
-                        setIllustFeedContext(adapter, classLoader)
-                        addIllusts(adapter, models.illusts)
+                        setIllustFeedContext(currentAdapter, classLoader)
+                        addIllusts(currentAdapter, models.illusts)
                     }.onFailure { Log.e(TAG, "History: native illust feed failed", it) }
                     runCatching {
-                        setNovelFeedContext(adapter, classLoader)
-                        addNovels(adapter, models.novels)
+                        setNovelFeedContext(currentAdapter, classLoader)
+                        addNovels(currentAdapter, models.novels)
                     }.onFailure { Log.e(TAG, "History: native novel feed failed", it) }
                 }
                 progress.visibility = View.GONE
