@@ -11,6 +11,7 @@ import android.os.Looper
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,14 +31,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,11 +66,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -91,6 +96,11 @@ private val PidLightColors = lightColorScheme(
     onSecondaryContainer = Color(0xFF161B2C),
     surface = Color(0xFFFBF8FF),
     onSurface = Color(0xFF1B1B21),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF4F2FA),
+    surfaceContainer = Color(0xFFEEECF4),
+    surfaceContainerHigh = Color(0xFFE8E6EE),
+    surfaceContainerHighest = Color(0xFFE2E0E9),
     surfaceVariant = Color(0xFFE1E2EC),
     onSurfaceVariant = Color(0xFF45464F),
     outline = Color(0xFF757780)
@@ -105,9 +115,55 @@ private val PidDarkColors = darkColorScheme(
     onSecondaryContainer = Color(0xFFDDE1F9),
     surface = Color(0xFF121318),
     onSurface = Color(0xFFE4E1E9),
+    surfaceContainerLowest = Color(0xFF0C0D12),
+    surfaceContainerLow = Color(0xFF191A20),
+    surfaceContainer = Color(0xFF1D1E24),
+    surfaceContainerHigh = Color(0xFF27282F),
+    surfaceContainerHighest = Color(0xFF32333A),
     surfaceVariant = Color(0xFF45464F),
     onSurfaceVariant = Color(0xFFC5C6D0),
     outline = Color(0xFF8F909A)
+)
+
+private val PidTypography = Typography(
+    headlineMedium = TextStyle(
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
+        fontWeight = FontWeight.Bold
+    ),
+    headlineSmall = TextStyle(
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        fontWeight = FontWeight.Bold
+    ),
+    titleLarge = TextStyle(
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        fontWeight = FontWeight.Bold
+    ),
+    titleMedium = TextStyle(
+        fontSize = 17.sp,
+        lineHeight = 24.sp,
+        fontWeight = FontWeight.SemiBold
+    ),
+    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
+    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
+    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
+    labelLarge = TextStyle(
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Medium
+    ),
+    labelMedium = TextStyle(
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium
+    ),
+    labelSmall = TextStyle(
+        fontSize = 11.sp,
+        lineHeight = 15.sp,
+        fontWeight = FontWeight.Medium
+    )
 )
 
 private val PidShapes = Shapes(
@@ -263,12 +319,13 @@ private fun PidComposeTheme(content: @Composable () -> Unit) {
     MaterialExpressiveTheme(
         colorScheme = if (isSystemInDarkTheme()) PidDarkColors else PidLightColors,
         motionScheme = MotionScheme.expressive(),
-        typography = Typography(),
+        typography = PidTypography,
         shapes = PidShapes,
         content = content
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PidScreen(
     strings: PidUiStrings,
@@ -310,120 +367,81 @@ private fun PidScreen(
         }.start()
     }
 
+    fun openDirect() {
+        val value = pid.trim().toLongOrNull()
+        if (value == null || value <= 0L) {
+            onInvalid()
+        } else {
+            directPid = value
+            directOpen = true
+        }
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.surface
+        color = MaterialTheme.colorScheme.background
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 28.dp)
+                .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 32.dp)
         ) {
-            Text(
-                text = strings.title,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = strings.description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            PidHero(strings = strings)
             Spacer(Modifier.height(24.dp))
-            OutlinedTextField(
-                value = pid,
-                onValueChange = { input -> pid = input.filter { it.isDigit() } },
-                label = { Text(strings.hint) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Search
-                ),
-                keyboardActions = KeyboardActions(onSearch = { search() }),
-                shape = MaterialTheme.shapes.large,
-                modifier = Modifier.fillMaxWidth()
+            PidSearchPanel(
+                pid = pid,
+                onPidChange = { pid = it },
+                loading = loading,
+                strings = strings,
+                onSearch = { search() },
+                onDirectOpen = { openDirect() }
             )
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = { search() },
-                enabled = !loading,
-                shape = MaterialTheme.shapes.large,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-            ) {
-                if (loading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(strings.searching)
-                } else {
-                    Text(strings.search)
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = {
-                    val value = pid.trim().toLongOrNull()
-                    if (value == null || value <= 0L) {
-                        onInvalid()
-                    } else {
-                        directPid = value
-                        directOpen = true
-                    }
-                },
-                shape = MaterialTheme.shapes.large,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-            ) {
-                Text(strings.directOpen)
-            }
             Spacer(Modifier.height(20.dp))
 
             val currentError = error
             val pidValue = pid.trim().toLongOrNull()
-            if (currentError != null) {
-                Text(
-                    text = String.format(Locale.getDefault(), strings.failed, currentError),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = strings.fallbackHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(12.dp))
-                if (pidValue != null && pidValue > 0L) {
-                    PidFallbackButtons(pidValue, strings, onOpen)
+            when {
+                currentError != null -> {
+                    PidStatusPanel(
+                        badge = "!",
+                        title = String.format(Locale.getDefault(), strings.failed, currentError),
+                        body = strings.fallbackHint,
+                        isError = true
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    if (pidValue != null && pidValue > 0L) {
+                        PidFallbackButtons(pidValue, strings, onOpen)
+                    }
                 }
-            } else if (searched && !loading && results.isEmpty()) {
-                Text(
-                    text = strings.empty,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = strings.fallbackHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(12.dp))
-                if (pidValue != null && pidValue > 0L) {
-                    PidFallbackButtons(pidValue, strings, onOpen)
+
+                searched && !loading && results.isEmpty() -> {
+                    PidStatusPanel(
+                        badge = "0",
+                        title = strings.empty,
+                        body = strings.fallbackHint,
+                        isError = false
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    if (pidValue != null && pidValue > 0L) {
+                        PidFallbackButtons(pidValue, strings, onOpen)
+                    }
                 }
-            } else {
-                results.forEach { result ->
-                    PidResultCard(result, strings, onOpen)
-                    Spacer(Modifier.height(10.dp))
+
+                results.isNotEmpty() -> {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
+                    ) {
+                        results.forEachIndexed { index, result ->
+                            PidResultItem(
+                                index = index,
+                                count = results.size,
+                                result = result,
+                                strings = strings,
+                                onOpen = onOpen
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -445,37 +463,226 @@ private fun PidScreen(
 }
 
 @Composable
+private fun PidHero(strings: PidUiStrings) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Surface(
+            modifier = Modifier.size(64.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.primaryContainer
+        ) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = "PID",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = strings.title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = strings.description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PidSearchPanel(
+    pid: String,
+    onPidChange: (String) -> Unit,
+    loading: Boolean,
+    strings: PidUiStrings,
+    onSearch: () -> Unit,
+    onDirectOpen: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            OutlinedTextField(
+                value = pid,
+                onValueChange = { input -> onPidChange(input.filter { it.isDigit() }) },
+                label = { Text(strings.hint) },
+                singleLine = true,
+                shape = MaterialTheme.shapes.extraLarge,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Search
+                ),
+                keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = onSearch,
+                enabled = !loading,
+                shape = MaterialTheme.shapes.extraLarge,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+            ) {
+                if (loading) {
+                    LoadingIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(strings.searching, style = MaterialTheme.typography.labelLarge)
+                } else {
+                    Text(strings.search, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            FilledTonalButton(
+                onClick = onDirectOpen,
+                shape = MaterialTheme.shapes.extraLarge,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Text(strings.directOpen, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PidStatusPanel(
+    badge: String,
+    title: String,
+    body: String?,
+    isError: Boolean
+) {
+    val container = if (isError) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val badgeContainer = if (isError) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val badgeContent = if (isError) {
+        MaterialTheme.colorScheme.onError
+    } else {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    }
+    val titleColor = if (isError) {
+        MaterialTheme.colorScheme.onErrorContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val bodyColor = if (isError) {
+        MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = container
+    ) {
+        Row(
+            modifier = Modifier.padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                modifier = Modifier.size(56.dp),
+                shape = RoundedCornerShape(18.dp),
+                color = badgeContainer
+            ) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = badgeContent
+                    )
+                }
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = titleColor
+                )
+                if (body != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = body,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = bodyColor
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
 private fun DirectOpenDialog(
     strings: PidUiStrings,
     pid: Long,
     onDismiss: () -> Unit,
     onSelect: (PidTarget) -> Unit
 ) {
+    val targets = pidTargets(strings)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${strings.directOpen} · PID $pid") },
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = {
+            Text(
+                text = "${strings.directOpen} · PID $pid",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        },
         text = {
             Column(
                 modifier = Modifier
-                    .heightIn(max = 360.dp)
-                    .verticalScroll(rememberScrollState())
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
             ) {
                 Text(
                     text = strings.selectType,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(8.dp))
-                pidTargets(strings).forEach { (target, label) ->
-                    TextButton(
+                targets.forEachIndexed { index, (target, label) ->
+                    SegmentedListItem(
                         onClick = { onSelect(target) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = label,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
+                        shapes = ListItemDefaults.segmentedShapes(
+                            index = index,
+                            count = targets.size
+                        ),
+                        content = {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        },
+                        colors = ListItemDefaults.segmentedColors()
+                    )
                 }
             }
         },
@@ -497,74 +704,78 @@ private fun pidTargets(strings: PidUiStrings): List<Pair<PidTarget, String>> =
         PidTarget.NOVEL_SERIES to strings.typeNovelSeries
     )
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PidResultCard(
+private fun PidResultItem(
+    index: Int,
+    count: Int,
     result: PidSearchResult,
     strings: PidUiStrings,
     onOpen: (PidTarget, Long, Long?) -> Unit
 ) {
     val info = result.userInfo
     val isUser = result.target == PidTarget.USER
-    Card(
+
+    SegmentedListItem(
         onClick = { onOpen(result.target, result.id, result.userId) },
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        ),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.Top
-        ) {
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        leadingContent = {
             PidThumbnail(
                 url = if (isUser) info?.avatarUrl else result.thumbnailUrl,
-                size = if (isUser) 72.dp else 88.dp,
-                shape = if (isUser) CircleShape else RoundedCornerShape(16.dp),
+                size = if (isUser) 64.dp else 76.dp,
+                shape = if (isUser) CircleShape else RoundedCornerShape(18.dp),
                 fallback = (if (isUser) info?.name else result.title)
                     ?.trim()
                     ?.take(1)
                     ?.ifBlank { "?" }
                     ?: "?"
             )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = targetLabel(result.target, strings),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    if (isUser && info?.isPremium == true) {
-                        Spacer(Modifier.width(6.dp))
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.primaryContainer
-                        ) {
-                            Text(
-                                text = strings.premium,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(
-                                    horizontal = 6.dp,
-                                    vertical = 2.dp
-                                )
-                            )
-                        }
+        },
+        overlineContent = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = targetLabel(result.target, strings),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                if (isUser && info?.isPremium == true) {
+                    Spacer(Modifier.width(6.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = strings.premium,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
                     }
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.weight(1f))
                 Text(
-                    text = result.title.ifBlank { "PID ${result.id}" },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    text = "PID ${result.id}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
                 )
+            }
+        },
+        content = {
+            Text(
+                text = result.title.ifBlank { "PID ${result.id}" },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        supportingContent = {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 if (result.subtitle.isNotBlank()) {
-                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = result.subtitle,
                         style = MaterialTheme.typography.bodySmall,
@@ -575,7 +786,7 @@ private fun PidResultCard(
                 }
                 if (isUser && info != null) {
                     if (info.comment.isNotBlank()) {
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(3.dp))
                         Text(
                             text = info.comment,
                             style = MaterialTheme.typography.bodySmall,
@@ -584,7 +795,7 @@ private fun PidResultCard(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = String.format(
                             Locale.getDefault(),
@@ -613,17 +824,13 @@ private fun PidResultCard(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "PID ${result.id}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
-        }
-    }
+        },
+        colors = ListItemDefaults.segmentedColors()
+    )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PidThumbnail(
     url: String?,
@@ -660,9 +867,8 @@ private fun PidThumbnail(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
-            loading -> CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                strokeWidth = 2.dp,
+            loading -> LoadingIndicator(
+                modifier = Modifier.size(20.dp),
                 color = MaterialTheme.colorScheme.primary
             )
             else -> Text(
@@ -680,17 +886,18 @@ private fun PidFallbackButtons(
     strings: PidUiStrings,
     onOpen: (PidTarget, Long, Long?) -> Unit
 ) {
-    pidTargets(strings).forEach { (target, label) ->
-        OutlinedButton(
-            onClick = { onOpen(target, pid, null) },
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-        ) {
-            Text(label)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        pidTargets(strings).forEach { (target, label) ->
+            FilledTonalButton(
+                onClick = { onOpen(target, pid, null) },
+                shape = MaterialTheme.shapes.extraLarge,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Text(label, style = MaterialTheme.typography.labelLarge)
+            }
         }
-        Spacer(Modifier.height(8.dp))
     }
 }
 
