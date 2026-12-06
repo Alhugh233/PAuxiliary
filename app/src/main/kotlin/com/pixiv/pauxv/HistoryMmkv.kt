@@ -115,6 +115,19 @@ internal object HistoryMmkv {
      * Mirror a host local-history model (6.206.0: pq0) without depending on
      * its class from the module. Field names b..g are stable for that build.
      */
+    /** Replaces the stored list after a cloud merge. */
+    @Synchronized
+    fun replaceAll(context: Context?, moduleApk: String, entries: List<LocalHistoryEntry>) {
+        val store = prepare(context, moduleApk) ?: return
+        val normalized = entries
+            .filter { it.workId > 0L && it.contentType.isNotBlank() }
+            .sortedWith(compareByDescending<LocalHistoryEntry> { it.createdAt })
+            .distinctBy { "${it.contentType}:${it.workId}" }
+            .take(MAX_ENTRIES)
+        writeEntries(store, normalized)
+        Log.i(TAG, "History: MMKV replaced with ${normalized.size} rows")
+    }
+
     /**
      * True when the object looks like Pixiv's BROWSING_HISTORY entity
      * (6.206.0: pq0 — Long workId/userId, String viewName/data/contentType,

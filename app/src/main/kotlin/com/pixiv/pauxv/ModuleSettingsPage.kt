@@ -23,15 +23,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -43,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +64,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -534,6 +544,10 @@ private fun ConfigScreen(context: Context, modifier: Modifier = Modifier) {
         }
 
         item {
+            CloudSyncSection(context)
+        }
+
+        item {
             SettingsSection(title = stringResource(R.string.settings_section_always_on)) {
                 AlwaysOnRow(
                     index = 0,
@@ -562,6 +576,258 @@ private fun ConfigScreen(context: Context, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+@Composable
+private fun CloudSyncSection(context: Context) {
+    val app = context.applicationContext
+    val moduleApk = moduleApkPath(app)
+    var ownerRepo by remember { mutableStateOf(ModulePrefs.cloudOwnerRepo(app)) }
+    var branch by remember { mutableStateOf(ModulePrefs.cloudBranch(app)) }
+    var path by remember { mutableStateOf(ModulePrefs.cloudPath(app)) }
+    var token by remember { mutableStateOf("") }
+    var hasToken by remember { mutableStateOf(CloudTokenStore.hasToken(app)) }
+    var autoSync by remember { mutableStateOf(ModulePrefs.cloudAutoEnabled(app)) }
+    var periodic by remember { mutableStateOf(ModulePrefs.cloudPeriodicEnabled(app)) }
+    var state by remember { mutableStateOf(HistoryCloudSync.currentState()) }
+    var localMessage by remember { mutableStateOf<String?>(null) }
+
+    DisposableEffect(Unit) {
+        val listener: (CloudSyncState) -> Unit = { state = it }
+        HistoryCloudSync.addListener(listener)
+        onDispose { HistoryCloudSync.removeListener(listener) }
+    }
+
+    val saveConfig: () -> Boolean = {
+        val repo = ownerRepo.trim()
+        val repoParts = repo.split('/')
+        if (repoParts.size != 2 || repoParts.any { it.isBlank() }) {
+            localMessage = context.getString(R.string.settings_cloud_invalid_repo)
+            false
+        } else if (token.isBlank() && !hasToken) {
+            localMessage = context.getString(R.string.settings_cloud_token_required)
+            false
+        } else {
+            ModulePrefs.setCloudOwnerRepo(app, repo)
+            ModulePrefs.setCloudBranch(app, branch)
+            ModulePrefs.setCloudPath(app, path)
+            if (token.isNotBlank()) {
+                CloudTokenStore.save(app, token)
+                token = ""
+                hasToken = true
+            }
+            ModulePrefs.setCloudAutoEnabled(app, autoSync)
+            ModulePrefs.setCloudPeriodicEnabled(app, periodic)
+            CloudSyncScheduler.refresh(app, moduleApk)
+            localMessage = context.getString(R.string.settings_cloud_saved)
+            true
+        }
+    }
+
+    SettingsSection(title = stringResource(R.string.settings_cloud_section)) {
+        FeatureSwitchRow(
+            index = 0,
+            count = 2,
+            title = stringResource(R.string.settings_cloud_auto_title),
+            description = stringResource(R.string.settings_cloud_auto_desc),
+            checked = autoSync,
+            onCheckedChange = {
+                autoSync = it
+                ModulePrefs.setCloudAutoEnabled(app, it)
+                CloudSyncScheduler.refresh(app, moduleApk)
+            }
+        )
+        FeatureSwitchRow(
+            index = 1,
+            count = 2,
+            title = stringResource(R.string.settings_cloud_periodic_title),
+            description = stringResource(R.string.settings_cloud_periodic_desc),
+            checked = periodic,
+            onCheckedChange = {
+                periodic = it
+                ModulePrefs.setCloudPeriodicEnabled(app, it)
+                CloudSyncScheduler.refresh(app, moduleApk)
+            }
+        )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.largeIncreased,
+            color = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_cloud_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = ownerRepo,
+                    onValueChange = { ownerRepo = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.settings_cloud_repo)) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = branch,
+                        onValueChange = { branch = it },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.settings_cloud_branch)) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = path,
+                        onValueChange = { path = it },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.settings_cloud_path)) },
+                        modifier = Modifier.weight(1.6f)
+                    )
+                }
+                OutlinedTextField(
+                    value = token,
+                    onValueChange = { token = it },
+                    singleLine = true,
+                    label = {
+                        Text(
+                            stringResource(
+                                if (hasToken) R.string.settings_cloud_token_saved
+                                else R.string.settings_cloud_token
+                            )
+                        )
+                    },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = { saveConfig() },
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) {
+                        Text(stringResource(R.string.settings_cloud_save))
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            if (saveConfig()) {
+                                localMessage = null
+                                HistoryCloudSync.sync(app, moduleApk, "manual")
+                            }
+                        },
+                        enabled = !state.running,
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) {
+                        if (state.running) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text(stringResource(R.string.settings_cloud_sync_now))
+                        }
+                    }
+                    if (hasToken) {
+                        TextButton(
+                            onClick = {
+                                CloudTokenStore.clear(app)
+                                hasToken = false
+                                token = ""
+                                autoSync = false
+                                periodic = false
+                                ModulePrefs.setCloudAutoEnabled(app, false)
+                                ModulePrefs.setCloudPeriodicEnabled(app, false)
+                                CloudSyncScheduler.refresh(app, moduleApk)
+                                localMessage =
+                                    context.getString(R.string.settings_cloud_token_cleared)
+                            }
+                        ) {
+                            Text(stringResource(R.string.settings_cloud_clear_token))
+                        }
+                    }
+                }
+                val status = cloudStatusText(context, state, localMessage)
+                if (status.isNotEmpty()) {
+                    Text(
+                        text = status,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    text = cloudLastSyncText(context),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+private fun moduleApkPath(context: Context): String {
+    return runCatching {
+        context.packageManager.getApplicationInfo(MODULE_PACKAGE, 0).sourceDir
+    }.getOrNull().orEmpty()
+}
+
+private fun cloudStatusText(
+    context: Context,
+    state: CloudSyncState,
+    localMessage: String?
+): String {
+    if (localMessage != null) return localMessage
+    if (state.running) return context.getString(R.string.settings_cloud_running)
+    return when (state.code) {
+        null -> ""
+        CloudSyncCode.SUCCESS -> {
+            if (state.uploaded == 0 && state.downloaded == 0) {
+                context.getString(R.string.settings_cloud_up_to_date)
+            } else {
+                context.getString(
+                    R.string.settings_cloud_success,
+                    state.uploaded,
+                    state.downloaded
+                )
+            }
+        }
+        CloudSyncCode.NOT_CONFIGURED ->
+            context.getString(R.string.settings_cloud_not_configured)
+        CloudSyncCode.NO_TOKEN ->
+            context.getString(R.string.settings_cloud_token_required)
+        CloudSyncCode.AUTH_FAILED ->
+            context.getString(R.string.settings_cloud_auth_failed)
+        CloudSyncCode.RATE_LIMITED -> {
+            val until = state.rateLimitUntil
+            val text = if (until > 0) {
+                SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(until))
+            } else {
+                "—"
+            }
+            context.getString(R.string.settings_cloud_rate_limit, text)
+        }
+        CloudSyncCode.NETWORK_ERROR ->
+            context.getString(R.string.settings_cloud_network, state.detail.orEmpty())
+        CloudSyncCode.REMOTE_INVALID ->
+            context.getString(R.string.settings_cloud_remote_invalid)
+        CloudSyncCode.CONFLICT ->
+            context.getString(R.string.settings_cloud_conflict)
+        CloudSyncCode.BUSY ->
+            context.getString(R.string.settings_cloud_busy)
+        CloudSyncCode.UNKNOWN ->
+            context.getString(R.string.settings_cloud_unknown, state.detail.orEmpty())
+    }
+}
+
+private fun cloudLastSyncText(context: Context): String {
+    val at = ModulePrefs.cloudLastSyncAt(context)
+    if (at <= 0L) return context.getString(R.string.settings_cloud_never)
+    val formatted = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+        .format(Date(at))
+    return context.getString(R.string.settings_cloud_last_sync, formatted)
 }
 
 @Composable

@@ -2850,6 +2850,8 @@ class ModuleMain : XposedModule() {
             )
         )
         controller.start(startLocal)
+        CloudSyncScheduler.start(activity.application, moduleApk)
+        CloudSyncScheduler.requestOpenSync(activity, moduleApk)
         Log.i(TAG, "History: backend switch installed (local=$startLocal)")
     }
 
@@ -2953,6 +2955,10 @@ class ModuleMain : XposedModule() {
                 chain.proceed()
                 val activity = chain.thisObject as Activity
                 cachedApplication = activity.application
+                val cloudApk = runCatching { getModuleApplicationInfo().sourceDir }
+                    .getOrNull()
+                    .orEmpty()
+                CloudSyncScheduler.start(activity.application, cloudApk)
                 m3eDialogsEnabled(activity)
                 val nav = findNavigationView(activity.window.decorView)
                 if (nav == null) {

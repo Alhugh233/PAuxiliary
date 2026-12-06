@@ -16,6 +16,7 @@ PAuxiliary is an LSPosed helper module for [Pixiv](https://play.google.com/store
 
 - **Local browsing history** — Adds a "Pixiv / Local" switch at the top of the browsing history page. The local tab reuses Pixiv's native history list (native history adapter and native item layouts); records are written to MMKV and metadata is filled from the app API on demand. Non-premium accounts open the local tab by default.
 The two top tabs only switch the data source: server history or local MMKV; the list UI remains Pixiv's native history page.
+- **GitHub cloud sync** — Configure a GitHub repository, branch, file path and token in module settings to merge local browsing history into a JSON file in that repository. Supports manual sync, auto sync on startup/history page open, and a 6-hour periodic sync. The token is encrypted with Android Keystore and never included in the uploaded data.
 
 - **Cover badges** — Shows `R18`, `R18G`, and `AI` badges at the bottom-left of illust covers. Enabled by default; can be disabled in module settings.
 
@@ -79,11 +80,20 @@ The two top tabs only switch the data source: server history or local MMKV; the 
 | M3E dialogs | `ne.create()` / `oe.show()` | DexKit locates `ne`/`je`/`oe`; `create()` reads title, message, buttons, and items; `show()` replaces the native dialog with a Compose M3E dialog |
 | Browsing history unlock | Sidebar navigation item click | Locates `n86.n(MenuItem)`; when non-Premium and the toggle is on, starts `BrowsingHistoryActivity` directly |
 | Local browsing history | `BrowsingHistoryActivity` history screen | Hooks `onCreate` for the Compose M3E switch; local mode reuses the host native history adapter, merges records into MMKV, and maps them to Pixiv native illust/novel models via the app API |
+| GitHub cloud sync | `api.github.com` Contents API | GET/PUT with `sha` conditional update; pull → merge by `contentType+workId` → push; refetch on conflict; token stored in Android Keystore |
 | Module settings | `MainActivity` sidebar | Finds `NavigationView`, adds a menu item, and opens a full-screen Compose Dialog |
 | Display settings | `MainActivity` sidebar | Finds `NavigationView`, adds a menu item, and opens the web settings |
 | View details | Dialog builder's `create()` | DexKit: `"layout_inflater"` → builder params class → `addInvoke` → builder → `create()` |
 
 Named classes are preferred when available. For obfuscated classes, DexKit bytecode search is preferred, with a fallback to the 6.206.0 direct class/field names.
+
+### GitHub cloud sync
+
+- Create the repository first. The token needs Contents read/write access (classic token: `repo`; fine-grained token: Contents: Read and write)
+- Default branch `main`, default file `pauxv/history-v1.json`
+- Merge rule: deduplicate by `contentType + workId`, keep the newer `createdAt`, at most 300 entries
+- If the remote file exists but is not a PAuxiliary archive, it is not overwritten. Uploads use the remote `sha` for conditional updates and re-fetch/re-merge once on conflict
+- The token is encrypted with Android Keystore AES-GCM in a separate preferences file and never enters the sync payload
 
 ### Build
 

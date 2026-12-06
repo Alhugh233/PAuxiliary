@@ -82,4 +82,36 @@
     <string name="view_details">View details</string>
     <string name="work_details_title">Work details</string>
     <string name="work_details_body">Title: %1$s\nAuthor: %2$s\nWork PID: %3$s\nUser PID: %4$s</string>
+
+    <string name="settings_cloud_section">GitHub cloud sync</string>
+    <string name="settings_cloud_hint">Sync local browsing history with a JSON file in a GitHub repository. Use a private repository. The token is encrypted on this device and needs Contents read/write permission.</string>
+    <string name="settings_cloud_auto_title">Auto sync</string>
+    <string name="settings_cloud_auto_desc">Sync when Pixiv starts and when the browsing history page opens.</string>
+    <string name="settings_cloud_periodic_title">Periodic sync</string>
+    <string name="settings_cloud_periodic_desc">Sync every 6 hours while Pixiv is running.</string>
+    <string name="settings_cloud_repo">Repository (owner/repo)</string>
+    <string name="settings_cloud_branch">Branch</string>
+    <string name="settings_cloud_path">File path</string>
+    <string name="settings_cloud_token">GitHub token</string>
+    <string name="settings_cloud_token_saved">Token saved — leave blank to keep it</string>
+    <string name="settings_cloud_save">Save</string>
+    <string name="settings_cloud_sync_now">Sync now</string>
+    <string name="settings_cloud_saved">Configuration saved</string>
+    <string name="settings_cloud_clear_token">Clear token</string>
+    <string name="settings_cloud_token_cleared">Token cleared</string>
+    <string name="settings_cloud_invalid_repo">Repository must be in owner/repo form</string>
+    <string name="settings_cloud_token_required">Enter a GitHub token first</string>
+    <string name="settings_cloud_running">Syncing…</string>
+    <string name="settings_cloud_up_to_date">Already up to date</string>
+    <string name="settings_cloud_success">Synced: uploaded %1$d, downloaded %2$d</string>
+    <string name="settings_cloud_not_configured">Set the repository and token first</string>
+    <string name="settings_cloud_auth_failed">GitHub token is invalid or expired</string>
+    <string name="settings_cloud_rate_limit">GitHub rate limit reached. Retry after %1$s.</string>
+    <string name="settings_cloud_network">Network error: %1$s</string>
+    <string name="settings_cloud_remote_invalid">Remote file is not a PAuxiliary history archive</string>
+    <string name="settings_cloud_conflict">Remote kept changing; sync was not applied</string>
+    <string name="settings_cloud_busy">Another sync is already running</string>
+    <string name="settings_cloud_unknown">Sync failed: %1$s</string>
+    <string name="settings_cloud_never">Never synced</string>
+    <string name="settings_cloud_last_sync">Last sync: %1$s</string>
 </resources>

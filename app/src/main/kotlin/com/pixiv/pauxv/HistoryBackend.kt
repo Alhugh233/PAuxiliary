@@ -37,6 +37,11 @@ internal object HistoryBackendRegistry {
     fun onAppend(adapter: Any?): Boolean {
         return controller?.shouldBlockAppend(adapter) == true
     }
+
+    /** Reload MMKV after a cloud merge while the history page is open. */
+    fun reloadLocalHistory() {
+        controller?.reloadLocal()
+    }
 }
 
 /**
@@ -52,8 +57,13 @@ internal class HistoryBackendController(
     private val moduleApk: String,
     private val container: ViewGroup
 ) {
+    @Volatile
     private var local = false
+
+    @Volatile
     private var localReady = false
+
+    @Volatile
     private var loading = false
 
     private val historyViews = Collections.newSetFromMap(WeakHashMap<View, Boolean>())
@@ -84,6 +94,17 @@ internal class HistoryBackendController(
         } else {
             restoreOfficial()
         }
+    }
+
+    /** Re-reads MMKV, e.g. after a GitHub sync downloaded new rows. */
+    fun reloadLocal() {
+        if (loading) return
+        localReady = false
+        loading = false
+        localIllusts.clear()
+        localNovels.clear()
+        Log.i(TAG, "History: reloading local models after cloud sync")
+        if (local) ensureLocal()
     }
 
     fun onAdapterSet(view: View?, adapter: Any?): Any? {

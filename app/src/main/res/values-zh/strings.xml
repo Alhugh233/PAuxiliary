@@ -81,4 +81,36 @@
     <string name="view_details">查看详情</string>
     <string name="work_details_title">作品详情</string>
     <string name="work_details_body">作品名称：%1$s\n作者名称：%2$s\n作品 PID：%3$s\n用户 PID：%4$s</string>
+
+    <string name="settings_cloud_section">GitHub 云同步</string>
+    <string name="settings_cloud_hint">把本地浏览记录同步到 GitHub 仓库中的 JSON 文件。建议使用私有仓库。Token 仅加密保存在本机，需要 Contents 读写权限。</string>
+    <string name="settings_cloud_auto_title">自动同步</string>
+    <string name="settings_cloud_auto_desc">Pixiv 启动时以及打开浏览记录页时自动同步。</string>
+    <string name="settings_cloud_periodic_title">定时同步</string>
+    <string name="settings_cloud_periodic_desc">Pixiv 运行期间每 6 小时同步一次。</string>
+    <string name="settings_cloud_repo">仓库（owner/repo）</string>
+    <string name="settings_cloud_branch">分支</string>
+    <string name="settings_cloud_path">文件路径</string>
+    <string name="settings_cloud_token">GitHub Token</string>
+    <string name="settings_cloud_token_saved">Token 已保存，留空则不修改</string>
+    <string name="settings_cloud_save">保存</string>
+    <string name="settings_cloud_sync_now">立即同步</string>
+    <string name="settings_cloud_saved">配置已保存</string>
+    <string name="settings_cloud_clear_token">清除 Token</string>
+    <string name="settings_cloud_token_cleared">Token 已清除</string>
+    <string name="settings_cloud_invalid_repo">仓库格式应为 owner/repo</string>
+    <string name="settings_cloud_token_required">请先填写 GitHub Token</string>
+    <string name="settings_cloud_running">同步中…</string>
+    <string name="settings_cloud_up_to_date">已经是最新</string>
+    <string name="settings_cloud_success">同步完成：上传 %1$d 条，下载 %2$d 条</string>
+    <string name="settings_cloud_not_configured">请先配置仓库和 Token</string>
+    <string name="settings_cloud_auth_failed">GitHub Token 无效或已过期</string>
+    <string name="settings_cloud_rate_limit">GitHub 限流，请在 %1$s 后重试。</string>
+    <string name="settings_cloud_network">网络错误：%1$s</string>
+    <string name="settings_cloud_remote_invalid">远端文件不是 PAuxiliary 历史归档</string>
+    <string name="settings_cloud_conflict">远端持续变化，本次同步未应用</string>
+    <string name="settings_cloud_busy">已有同步任务正在运行</string>
+    <string name="settings_cloud_unknown">同步失败：%1$s</string>
+    <string name="settings_cloud_never">从未同步</string>
+    <string name="settings_cloud_last_sync">上次同步：%1$s</string>
 </resources>
