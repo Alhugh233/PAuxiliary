@@ -261,7 +261,7 @@ private fun hiltGraph(activity: Activity): Any? {
 private fun providerValue(graph: Any, fieldName: String): Any? {
     val field = graph.javaClass.getDeclaredField(fieldName).apply { isAccessible = true }
     val provider = field.get(graph) ?: return null
-    val getter: Method = provider.javaClass.getMethod("get")
+    val getter: Method = provider.javaClass.getMethod("get").apply { isAccessible = true }
     return getter.invoke(provider)
 }
 
