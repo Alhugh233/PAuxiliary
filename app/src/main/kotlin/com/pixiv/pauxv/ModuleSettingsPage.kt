@@ -598,30 +598,33 @@ private fun CloudSyncSection(context: Context) {
         onDispose { HistoryCloudSync.removeListener(listener) }
     }
 
-    val saveConfig: () -> Boolean = {
+    val saveConfig: () -> Boolean = save@{
         val repo = ownerRepo.trim()
         val repoParts = repo.split('/')
         if (repoParts.size != 2 || repoParts.any { it.isBlank() }) {
             localMessage = context.getString(R.string.settings_cloud_invalid_repo)
-            false
-        } else if (token.isBlank() && !hasToken) {
-            localMessage = context.getString(R.string.settings_cloud_token_required)
-            false
-        } else {
-            ModulePrefs.setCloudOwnerRepo(app, repo)
-            ModulePrefs.setCloudBranch(app, branch)
-            ModulePrefs.setCloudPath(app, path)
-            if (token.isNotBlank()) {
-                CloudTokenStore.save(app, token)
-                token = ""
-                hasToken = true
-            }
-            ModulePrefs.setCloudAutoEnabled(app, autoSync)
-            ModulePrefs.setCloudPeriodicEnabled(app, periodic)
-            CloudSyncScheduler.refresh(app, moduleApk)
-            localMessage = context.getString(R.string.settings_cloud_saved)
-            true
+            return@save false
         }
+        if (token.isBlank() && !hasToken) {
+            localMessage = context.getString(R.string.settings_cloud_token_required)
+            return@save false
+        }
+        ModulePrefs.setCloudOwnerRepo(app, repo)
+        ModulePrefs.setCloudBranch(app, branch)
+        ModulePrefs.setCloudPath(app, path)
+        if (token.isNotBlank()) {
+            if (!CloudTokenStore.save(app, token)) {
+                localMessage = context.getString(R.string.settings_cloud_token_save_failed)
+                return@save false
+            }
+            token = ""
+            hasToken = true
+        }
+        ModulePrefs.setCloudAutoEnabled(app, autoSync)
+        ModulePrefs.setCloudPeriodicEnabled(app, periodic)
+        CloudSyncScheduler.refresh(app, moduleApk)
+        localMessage = context.getString(R.string.settings_cloud_saved)
+        true
     }
 
     SettingsSection(title = stringResource(R.string.settings_cloud_section)) {

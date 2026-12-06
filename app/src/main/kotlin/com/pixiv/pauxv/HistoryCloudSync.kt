@@ -364,6 +364,8 @@ internal object CloudSyncScheduler {
     @Volatile
     private var lastOpenSync = 0L
 
+    private var pendingChange: ScheduledFuture<*>? = null
+
     fun start(context: Context, moduleApk: String) {
         val app = context.applicationContext
         refresh(app, moduleApk)
@@ -398,6 +400,29 @@ internal object CloudSyncScheduler {
                 10L,
                 ModulePrefs.CLOUD_PERIODIC_INTERVAL_MINUTES,
                 TimeUnit.MINUTES
+            )
+        }
+    }
+
+    /** Debounced trigger after a new local history row is recorded. */
+    fun requestChangeSync(context: Context, moduleApk: String) {
+        val app = context.applicationContext
+        if (!ModulePrefs.cloudAutoEnabled(app) || !HistoryCloudSync.isConfigured(app)) return
+        if (HistoryCloudSync.isRateLimited(app)) return
+        synchronized(this) {
+            pendingChange?.cancel(false)
+            pendingChange = executor.schedule(
+                {
+                    if (ModulePrefs.cloudAutoEnabled(app)) {
+                        runCatching {
+                            HistoryCloudSync.syncBlocking(app, moduleApk, "change")
+                        }.onFailure {
+                            Log.w(TAG, "Cloud: change sync failed: ${it.message}")
+                        }
+                    }
+                },
+                30L,
+                TimeUnit.SECONDS
             )
         }
     }

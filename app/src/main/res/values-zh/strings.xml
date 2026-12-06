@@ -85,7 +85,7 @@
     <string name="settings_cloud_section">GitHub 云同步</string>
     <string name="settings_cloud_hint">把本地浏览记录同步到 GitHub 仓库中的 JSON 文件。建议使用私有仓库。Token 仅加密保存在本机，需要 Contents 读写权限。</string>
     <string name="settings_cloud_auto_title">自动同步</string>
-    <string name="settings_cloud_auto_desc">Pixiv 启动时以及打开浏览记录页时自动同步。</string>
+    <string name="settings_cloud_auto_desc">Pixiv 启动、打开浏览记录页以及记录新的浏览历史后自动同步。</string>
     <string name="settings_cloud_periodic_title">定时同步</string>
     <string name="settings_cloud_periodic_desc">Pixiv 运行期间每 6 小时同步一次。</string>
     <string name="settings_cloud_repo">仓库（owner/repo）</string>
@@ -113,4 +113,5 @@
     <string name="settings_cloud_unknown">同步失败：%1$s</string>
     <string name="settings_cloud_never">从未同步</string>
     <string name="settings_cloud_last_sync">上次同步：%1$s</string>
+    <string name="settings_cloud_token_save_failed">Token 无法安全保存</string>
 </resources>

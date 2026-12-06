@@ -86,7 +86,7 @@
     <string name="settings_cloud_section">GitHub cloud sync</string>
     <string name="settings_cloud_hint">Sync local browsing history with a JSON file in a GitHub repository. Use a private repository. The token is encrypted on this device and needs Contents read/write permission.</string>
     <string name="settings_cloud_auto_title">Auto sync</string>
-    <string name="settings_cloud_auto_desc">Sync when Pixiv starts and when the browsing history page opens.</string>
+    <string name="settings_cloud_auto_desc">Sync when Pixiv starts, when the browsing history page opens, and after new history is recorded.</string>
     <string name="settings_cloud_periodic_title">Periodic sync</string>
     <string name="settings_cloud_periodic_desc">Sync every 6 hours while Pixiv is running.</string>
     <string name="settings_cloud_repo">Repository (owner/repo)</string>
@@ -114,4 +114,5 @@
     <string name="settings_cloud_unknown">Sync failed: %1$s</string>
     <string name="settings_cloud_never">Never synced</string>
     <string name="settings_cloud_last_sync">Last sync: %1$s</string>
+    <string name="settings_cloud_token_save_failed">Couldn\'t store the token securely</string>
 </resources>

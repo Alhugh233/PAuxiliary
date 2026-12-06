@@ -109,6 +109,7 @@ internal object HistoryMmkv {
         entries.add(0, entry)
         writeEntries(store, entries.take(MAX_ENTRIES))
         Log.i(TAG, "History: MMKV record ${entry.contentType}:${entry.workId}")
+        CloudSyncScheduler.requestChangeSync(context, moduleApk)
     }
 
     /**

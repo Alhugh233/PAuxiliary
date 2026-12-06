@@ -33,13 +33,13 @@ internal object CloudTokenStore {
         return !raw.isNullOrBlank()
     }
 
-    fun save(context: Context, token: String) {
+    fun save(context: Context, token: String): Boolean {
         val trimmed = token.trim()
         if (trimmed.isEmpty()) {
             clear(context)
-            return
+            return true
         }
-        runCatching {
+        return runCatching {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.ENCRYPT_MODE, secretKey())
             val iv = cipher.iv
@@ -52,9 +52,10 @@ internal object CloudTokenStore {
             prefs(context).edit()
                 .putString(KEY_TOKEN, Base64.encodeToString(blob, Base64.NO_WRAP))
                 .apply()
+            true
         }.onFailure {
             Log.e(TAG, "Cloud: token encrypt failed: ${it.javaClass.simpleName}")
-        }
+        }.getOrDefault(false)
     }
 
     fun load(context: Context): String? {

@@ -85,7 +85,7 @@
     <string name="settings_cloud_section">GitHub クラウド同期</string>
     <string name="settings_cloud_hint">ローカル閲覧履歴を GitHub リポジトリの JSON ファイルと同期します。プライベートリポジトリの使用を推奨します。Token は端末内で暗号化され、Contents の読み書き権限が必要です。</string>
     <string name="settings_cloud_auto_title">自動同期</string>
-    <string name="settings_cloud_auto_desc">Pixiv 起動時と閲覧履歴ページを開いたときに同期します。</string>
+    <string name="settings_cloud_auto_desc">Pixiv 起動時、閲覧履歴ページを開いたとき、新しい履歴を記録した後に同期します。</string>
     <string name="settings_cloud_periodic_title">定期同期</string>
     <string name="settings_cloud_periodic_desc">Pixiv の実行中に 6 時間ごとに同期します。</string>
     <string name="settings_cloud_repo">リポジトリ (owner/repo)</string>
@@ -113,4 +113,5 @@
     <string name="settings_cloud_unknown">同期に失敗しました：%1$s</string>
     <string name="settings_cloud_never">未同期</string>
     <string name="settings_cloud_last_sync">前回の同期：%1$s</string>
+    <string name="settings_cloud_token_save_failed">Token を安全に保存できませんでした</string>
 </resources>
