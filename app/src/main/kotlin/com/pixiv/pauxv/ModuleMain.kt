@@ -67,6 +67,8 @@ class ModuleMain : XposedModule() {
             "jp.pxv.android.feature.illustseriesdetail.IllustSeriesDetailActivity"
         private const val NOVEL_SERIES_ACTIVITY =
             "jp.pxv.android.feature.novelseriesdetail.NovelSeriesDetailActivity"
+        private const val HISTORY_ACTIVITY =
+            "jp.pxv.android.feature.browsinghistory.list.BrowsingHistoryActivity"
         private const val DISPLAY_SETTINGS_MENU_ID = 0x4D4F4455
         private const val MODULE_SETTINGS_MENU_ID = 0x4D4F4456
         private const val SEARCH_SEGMENT_CLASS =
@@ -127,6 +129,9 @@ class ModuleMain : XposedModule() {
         val bridge = try { DexKitBridge.create(apk) } catch (e: Throwable) {
             Log.e(TAG, "DexKit create failed: ${e.message}", e); null
         }
+
+        // Unlock the original browsing history entry for non-Premium accounts.
+        installHistoryUnlock(cl, bridge)
 
         // PID search — direct class name first, DexKit fallback if it changes.
         installPidSegment(cl, bridge)
@@ -2684,6 +2689,80 @@ class ModuleMain : XposedModule() {
     private fun callS(obj: Any, method: String): String? {
         return try { obj.javaClass.getMethod(method).invoke(obj)?.toString() }
         catch (_: Exception) { null }
+    }
+
+    // ================================================================
+    // Browsing history — unlock the original entry for free accounts
+    // ================================================================
+
+    private fun installHistoryUnlock(classLoader: ClassLoader, bridge: DexKitBridge?) {
+        try {
+            val navClass = if (bridge != null && bridge.isValid) {
+                bridge.findClass {
+                    matcher {
+                        addUsingString("NavigationView Item Selected: %s")
+                    }
+                }.firstOrNull()?.let { classData ->
+                    runCatching { classData.getInstance(classLoader) }.getOrNull()
+                }
+            } else {
+                null
+            } ?: runCatching { classLoader.loadClass("n86") }.getOrNull()
+            if (navClass == null) {
+                Log.e(TAG, "History: NavigationView listener class not found")
+                return
+            }
+            val method = navClass.declaredMethods.firstOrNull {
+                it.returnType == java.lang.Boolean.TYPE &&
+                    it.parameterTypes.any { type -> type == MenuItem::class.java }
+            }
+            if (method == null) {
+                Log.e(TAG, "History: navigation method not found in ${navClass.name}")
+                return
+            }
+            hook(method).intercept { chain ->
+                val callback = chain.thisObject
+                val item = chain.getArg(1) as? MenuItem
+                    ?: return@intercept chain.proceed()
+                val fields = callback.javaClass.declaredFields
+                val navField = fields.firstOrNull {
+                    it.type.name == "com.google.android.material.navigation.NavigationView"
+                } ?: fields.firstOrNull {
+                    View::class.java.isAssignableFrom(it.type)
+                }
+                val nav = navField
+                    ?.apply { isAccessible = true }
+                    ?.get(callback) as? View
+                val activity = nav?.context?.findActivity()
+                if (activity == null) {
+                    return@intercept chain.proceed()
+                }
+                val historyMenuId = idOf(activity, "drawer_menu_browsing_history")
+                if (historyMenuId == 0 || item.itemId != historyMenuId) {
+                    return@intercept chain.proceed()
+                }
+                if (!ModulePrefs.unlockHistory(activity) || isPremiumAccount()) {
+                    return@intercept chain.proceed()
+                }
+                closeDrawer(nav)
+                try {
+                    activity.startActivity(
+                        Intent(
+                            activity,
+                            Class.forName(HISTORY_ACTIVITY, false, activity.classLoader)
+                        )
+                    )
+                    Log.i(TAG, "History: unlocked entry")
+                    return@intercept true
+                } catch (e: Throwable) {
+                    Log.e(TAG, "History: open failed", e)
+                    return@intercept chain.proceed()
+                }
+            }
+            Log.i(TAG, "History: unlock hook installed (${navClass.name}.${method.name})")
+        } catch (e: Throwable) {
+            Log.e(TAG, "History: unlock hook failed", e)
+        }
     }
 
     // ================================================================

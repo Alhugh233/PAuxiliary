@@ -39,6 +39,8 @@
     <string name="settings_tab_about">About</string>
     <string name="settings_section_toggleable">Toggleable features</string>
     <string name="settings_section_always_on">Always on</string>
+    <string name="settings_unlock_history_title">Unlock browsing history</string>
+    <string name="settings_unlock_history_desc">Open Pixiv's original browsing history page even without Premium.</string>
     <string name="settings_m3e_title">M3E dialogs</string>
     <string name="settings_m3e_desc">Replace Pixiv\'s own alert dialogs and menus with Material 3 Expressive. Restart Pixiv to apply.</string>
     <string name="settings_badges_title">Cover badges</string>

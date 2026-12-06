@@ -10,6 +10,7 @@ internal object ModulePrefs {
     private const val KEY_BLUR_DETAIL = "blur_detail"
     private const val KEY_BLUR_RADIUS = "blur_radius"
     private const val KEY_M3E_DIALOGS = "m3e_dialogs"
+    private const val KEY_UNLOCK_HISTORY = "unlock_history"
 
     const val MIN_BLUR_RADIUS = 5
     const val MAX_BLUR_RADIUS = 50
@@ -60,5 +61,12 @@ internal object ModulePrefs {
 
     fun setM3eDialogs(context: Context, value: Boolean) {
         prefs(context).edit().putBoolean(KEY_M3E_DIALOGS, value).apply()
+    }
+
+    fun unlockHistory(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_UNLOCK_HISTORY, true)
+
+    fun setUnlockHistory(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_UNLOCK_HISTORY, value).apply()
     }
 }

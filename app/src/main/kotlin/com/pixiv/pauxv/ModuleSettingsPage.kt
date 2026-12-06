@@ -444,6 +444,7 @@ private fun ConfigScreen(context: Context, modifier: Modifier = Modifier) {
     var blurCovers by remember { mutableStateOf(ModulePrefs.blurCovers(context)) }
     var blurDetail by remember { mutableStateOf(ModulePrefs.blurDetail(context)) }
     var m3eDialogs by remember { mutableStateOf(ModulePrefs.m3eDialogs(context)) }
+    var unlockHistory by remember { mutableStateOf(ModulePrefs.unlockHistory(context)) }
     var radius by remember { mutableIntStateOf(ModulePrefs.blurRadius(context)) }
 
     Column(
@@ -461,6 +462,15 @@ private fun ConfigScreen(context: Context, modifier: Modifier = Modifier) {
             onCheckedChange = {
                 m3eDialogs = it
                 ModulePrefs.setM3eDialogs(context, it)
+            }
+        )
+        FeatureSwitch(
+            title = stringResource(R.string.settings_unlock_history_title),
+            description = stringResource(R.string.settings_unlock_history_desc),
+            checked = unlockHistory,
+            onCheckedChange = {
+                unlockHistory = it
+                ModulePrefs.setUnlockHistory(context, it)
             }
         )
         FeatureSwitch(

@@ -12,12 +12,14 @@ PAuxiliary is an LSPosed helper module for [Pixiv](https://play.google.com/store
 
 - **PID search** — Adds a "PID" segment to the top bar of the main search page and opens a dedicated PID search page. Enter a PID and tap "Search" once to query illust/manga works, novels, users, manga series, and novel series at the same time. Results are shown as cards; tap a card to open its detail page. Work cards show preview images; user cards show the avatar, account, bio, illust/novel/following counts, and a Premium badge for premium accounts. A "Direct open" button lets you choose illust/manga, novel, user, manga series, or novel series from a dialog and jump directly. The search result page does not get an extra PID segment.
 
+- **Browsing history unlock** — Non-premium accounts can open Pixiv's original browsing history entry. Enabled by default; can be disabled in module settings. The list itself still depends on Pixiv's server response.
+
 - **Cover badges** — Shows `R18`, `R18G`, and `AI` badges at the bottom-left of illust covers. Enabled by default; can be disabled in module settings.
 
 - **R18/R18G blur** — Blurs R18/R18G illust covers and work detail previews. The blur radius is adjustable (5–50dp, default 24dp). Enabled by default; cover blur and detail blur can be disabled separately in module settings. Android 12+ uses `RenderEffect` for real-time blur; Android 11 and below falls back to reduced opacity plus a dark color filter.
 
 - **Module settings** — Adds a "Module settings" entry to the sidebar and opens the module's own full-screen Compose Material 3 Expressive settings page with "Config" and "About" tabs:
-  - Toggleable: cover badges, cover blur, detail preview blur
+  - Toggleable: cover badges, cover blur, detail preview blur, M3E dialogs, browsing history unlock
   - Adjustable: blur radius
   - Always on: PID search, module settings entry, work details dialog, trial/AB bypass
 
@@ -72,6 +74,7 @@ PAuxiliary is an LSPosed helper module for [Pixiv](https://play.google.com/store
 | Detail preview blur | `DetailImageViewHolder.bind`, `DetailUgoiraViewHolder.bind` | Direct class names; reads the work model's `xRestrict` and applies blur to the preview View |
 | Trend tag long-press | Trend tag click callback on the search page | DexKit uses `"TrendTag(tag="` / `"SearchIllustAtTrendTag"` to locate the data class and callback; hooks `AbstractComposeView` to detect long presses |
 | M3E dialogs | `ne.create()` / `oe.show()` | DexKit locates `ne`/`je`/`oe`; `create()` reads title, message, buttons, and items; `show()` replaces the native dialog with a Compose M3E dialog |
+| Browsing history unlock | Sidebar navigation item click | Locates `n86.n(MenuItem)`; when non-Premium and the toggle is on, starts `BrowsingHistoryActivity` directly |
 | Module settings | `MainActivity` sidebar | Finds `NavigationView`, adds a menu item, and opens a full-screen Compose Dialog |
 | Display settings | `MainActivity` sidebar | Finds `NavigationView`, adds a menu item, and opens the web settings |
 | View details | Dialog builder's `create()` | DexKit: `"layout_inflater"` → builder params class → `addInvoke` → builder → `create()` |

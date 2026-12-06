@@ -12,12 +12,14 @@ PAuxiliary 是适用于 [Pixiv](https://play.google.com/store/apps/details?id=jp
 
 - **PID 查询** — 主搜索页顶栏新增「PID」分段，进入独立 PID 搜索页。输入 PID 后点击一次「搜索」，会同时查询插画/漫画、小说、用户、漫画系列和小说系列，结果以卡片展示，点击卡片进入对应详情页。作品卡片显示预览图；用户卡片显示头像、账号、简介、作品数/小说数/关注数，高级版账号带 Premium 标记。另有「直接打开」按钮，弹窗选择插画/漫画、小说、用户、漫画系列、小说系列后直接跳转。搜索结果页不会添加 PID 分段。
 
+- **浏览记录解锁** — 非高级版也可以打开 Pixiv 原生的浏览记录入口。默认开启，可在模块设置中关闭；列表内容仍取决于 Pixiv 服务端返回。
+
 - **封面特殊标签** — 在插画封面左下角显示 `R18`、`R18G`、`AI` 标签，方便快速识别。默认开启，可在模块设置中关闭。
 
 - **R18/R18G 模糊** — 对 R18/R18G 的插画封面和作品详情预览图进行模糊处理，模糊半径可调（5–50dp，默认 24dp）。默认开启，可在模块设置中分别关闭封面模糊和详情模糊。Android 12 及以上使用 `RenderEffect` 实时模糊；Android 11 及以下使用降低透明度与深色滤镜兜底。
 
 - **模块设置** — 侧边栏新增「模块设置」入口，打开模块自己的全屏 Compose Material 3 Expressive 设置页，包含「配置」和「关于」两个 Tab：
-  - 可开关：封面特殊标签、封面模糊、详情预览模糊
+  - 可开关：封面特殊标签、封面模糊、详情预览模糊、M3E 弹窗、浏览记录解锁
   - 可调：模糊半径
   - 始终开启：PID 搜索、模块设置入口、作品详情弹窗、试用/AB 绕过
 
@@ -72,6 +74,7 @@ PAuxiliary 是适用于 [Pixiv](https://play.google.com/store/apps/details?id=jp
 | 详情预览模糊 | `DetailImageViewHolder.bind`、`DetailUgoiraViewHolder.bind` | 直接类名；读取作品模型 `xRestrict` 后对预览 View 应用模糊 |
 | 趋势标签长按 | 搜索页趋势标签点击回调 | DexKit 用 `"TrendTag(tag="` / `"SearchIllustAtTrendTag"` 定位数据类与回调；Hook `AbstractComposeView` 判断长按 |
 | M3E 弹窗 | `ne.create()` / `oe.show()` | DexKit 定位 `ne`/`je`/`oe`；`create()` 读取标题、正文、按钮和菜单项，`show()` 时替换为 Compose M3E 弹窗 |
+| 浏览记录解锁 | 侧边栏导航 item 点击 | 定位 `n86.n(MenuItem)`；非 Premium 且开关开启时直接启动 `BrowsingHistoryActivity` |
 | 模块设置 | `MainActivity` 侧边栏 | 查找 `NavigationView`，添加菜单项并打开 Compose 全屏 Dialog |
 | 显示设置 | `MainActivity` 侧边栏 | 查找 `NavigationView`，添加菜单项并打开网页设置 |
 | 查看详情 | 对话框 builder 的 `create()` | DexKit: `"layout_inflater"` → builder 参数类 → `addInvoke` → builder → `create()` |
