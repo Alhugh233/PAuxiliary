@@ -96,7 +96,11 @@ internal class NativeHistoryPage(
                     }.onFailure { Log.e(TAG, "History: native novel feed failed", it) }
                 }
                 progress.visibility = View.GONE
-                if (models == null || (models.illusts.isEmpty() && models.novels.isEmpty())) {
+                if (
+                    currentAdapter == null ||
+                    models == null ||
+                    (models.illusts.isEmpty() && models.novels.isEmpty())
+                ) {
                     empty.visibility = View.VISIBLE
                 }
             }
@@ -195,7 +199,8 @@ private fun buildNativeModels(
 
     return runCatching {
         val graph = hiltGraph(activity) ?: error("Hilt graph unavailable")
-        val gson = providerValue(graph, "i2") ?: error("Gson unavailable")
+        val gson = firstProviderValue(graph, "H", "i2", "O0")
+            ?: error("Gson unavailable")
         val illustMapper = providerValue(graph, "Q2") ?: error("Illust mapper unavailable")
         val novelMapper = providerValue(graph, "S2") ?: error("Novel mapper unavailable")
 
@@ -259,6 +264,14 @@ private fun hiltGraph(activity: Activity): Any? {
         ?: return null
     val field = component.javaClass.getDeclaredField("a").apply { isAccessible = true }
     return field.get(component)
+}
+
+private fun firstProviderValue(graph: Any, vararg fieldNames: String): Any? {
+    for (name in fieldNames) {
+        val value = runCatching { providerValue(graph, name) }.getOrNull()
+        if (value != null) return value
+    }
+    return null
 }
 
 private fun providerValue(graph: Any, fieldName: String): Any? {
