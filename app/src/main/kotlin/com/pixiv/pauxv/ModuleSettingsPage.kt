@@ -598,33 +598,32 @@ private fun CloudSyncSection(context: Context) {
         onDispose { HistoryCloudSync.removeListener(listener) }
     }
 
-    val saveConfig: () -> Boolean = save@{
+    val saveConfig: () -> Boolean = {
         val repo = ownerRepo.trim()
         val repoParts = repo.split('/')
         if (repoParts.size != 2 || repoParts.any { it.isBlank() }) {
             localMessage = context.getString(R.string.settings_cloud_invalid_repo)
-            return@save false
-        }
-        if (token.isBlank() && !hasToken) {
+            false
+        } else if (token.isBlank() && !hasToken) {
             localMessage = context.getString(R.string.settings_cloud_token_required)
-            return@save false
-        }
-        ModulePrefs.setCloudOwnerRepo(app, repo)
-        ModulePrefs.setCloudBranch(app, branch)
-        ModulePrefs.setCloudPath(app, path)
-        if (token.isNotBlank()) {
-            if (!CloudTokenStore.save(app, token)) {
-                localMessage = context.getString(R.string.settings_cloud_token_save_failed)
-                return@save false
+            false
+        } else if (token.isNotBlank() && !CloudTokenStore.save(app, token)) {
+            localMessage = context.getString(R.string.settings_cloud_token_save_failed)
+            false
+        } else {
+            if (token.isNotBlank()) {
+                token = ""
+                hasToken = true
             }
-            token = ""
-            hasToken = true
+            ModulePrefs.setCloudOwnerRepo(app, repo)
+            ModulePrefs.setCloudBranch(app, branch)
+            ModulePrefs.setCloudPath(app, path)
+            ModulePrefs.setCloudAutoEnabled(app, autoSync)
+            ModulePrefs.setCloudPeriodicEnabled(app, periodic)
+            CloudSyncScheduler.refresh(app, moduleApk)
+            localMessage = context.getString(R.string.settings_cloud_saved)
+            true
         }
-        ModulePrefs.setCloudAutoEnabled(app, autoSync)
-        ModulePrefs.setCloudPeriodicEnabled(app, periodic)
-        CloudSyncScheduler.refresh(app, moduleApk)
-        localMessage = context.getString(R.string.settings_cloud_saved)
-        true
     }
 
     SettingsSection(title = stringResource(R.string.settings_cloud_section)) {
