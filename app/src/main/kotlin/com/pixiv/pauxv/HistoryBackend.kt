@@ -67,7 +67,11 @@ internal class HistoryBackendController(
         if (localReady && isLocalAdapter(adapter)) return null
         if (adapter != null) officialAdapters[view] = adapter
         if (!local || !localReady) return null
-        return localAdapterFor(adapter)
+        val localAdapter = localAdapterFor(adapter)
+        if (localAdapter != null) {
+            view.post { updateEmptyOverlay(itemCount(localAdapter)) }
+        }
+        return localAdapter
     }
 
     private fun scanExistingViews(view: View) {
