@@ -253,24 +253,52 @@ internal class HistoryBackendController(
     }
 
     private fun invokeInsert(adapter: Any, models: List<Any>, novel: Boolean) {
-        val preferred = if (novel) "e" else "a"
-        val method = findInsertMethod(adapter.javaClass, preferred)
-            ?: findInsertMethod(adapter.javaClass, if (novel) "a" else "e")
-            ?: error("History insert method not found")
+        // Method names are obfuscated per release, so discover every method
+        // that accepts a collection and pick by declaration order (illust
+        // insert is declared before novel insert in Pixiv's history adapter).
+        val candidates = insertCandidates(adapter.javaClass)
+        if (candidates.isEmpty()) {
+            Log.w(
+                TAG,
+                "History: no insert candidates in ${adapter.javaClass.name}: " +
+                    adapter.javaClass.declaredMethods.joinToString {
+                        "${it.name}(${it.parameterTypes.joinToString { p -> p.name }})"
+                    }
+            )
+            error("History insert method not found")
+        }
+        val method = when {
+            novel -> candidates.firstOrNull { it.name == "e" }
+                ?: candidates.getOrNull(1)
+                ?: candidates[0]
+            else -> candidates.firstOrNull { it.name == "a" } ?: candidates[0]
+        }
+        Log.i(
+            TAG,
+            "History: insert ${if (novel) "novel" else "illust"} via ${method.name} " +
+                "candidates=${candidates.joinToString { it.name }}"
+        )
         method.isAccessible = true
         method.invoke(adapter, models)
     }
 
-    private fun findInsertMethod(cls: Class<*>, name: String): Method? {
+    private fun insertCandidates(cls: Class<*>): List<Method> {
+        val result = ArrayList<Method>()
         var current: Class<*>? = cls
-        while (current != null) {
-            current.declaredMethods.firstOrNull {
-                it.name == name && it.parameterCount == 1 &&
-                    List::class.java.isAssignableFrom(it.parameterTypes[0])
-            }?.let { return it }
+        while (current != null && current != Any::class.java) {
+            for (method in current.declaredMethods) {
+                if (method.parameterCount != 1) continue
+                if (method.returnType != Void.TYPE) continue
+                if (Modifier.isStatic(method.modifiers)) continue
+                if (method.isBridge || method.isSynthetic) continue
+                val type = method.parameterTypes[0]
+                if (type == Any::class.java) continue
+                if (!type.isAssignableFrom(ArrayList::class.java)) continue
+                result.add(method)
+            }
             current = current.superclass
         }
-        return null
+        return result
     }
 
     private fun takeSnapshot(adapter: Any, novel: Boolean): AdapterSnapshot {
