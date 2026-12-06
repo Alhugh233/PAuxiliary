@@ -60,8 +60,13 @@ internal object HistoryMmkv {
 
     @Synchronized
     fun load(context: Context?, moduleApk: String): List<LocalHistoryEntry> {
-        val store = prepare(context, moduleApk) ?: return emptyList()
-        importLegacyOnce(context ?: return emptyList(), store)
+        val app = context?.applicationContext ?: return emptyList()
+        val store = prepare(app, moduleApk)
+        if (store == null) {
+            Log.w(TAG, "History: MMKV unavailable, showing legacy rows")
+            return readLegacy(app)
+        }
+        importLegacyOnce(app, store)
         return readEntries(store)
             .sortedWith(compareByDescending<LocalHistoryEntry> { it.createdAt })
             .distinctBy { "${it.contentType}:${it.workId}" }
