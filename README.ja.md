@@ -14,7 +14,7 @@ PAuxiliary は [Pixiv](https://play.google.com/store/apps/details?id=jp.pxv.andr
 
 - **閲覧履歴の解放** — プレミアムでなくても Pixiv 標準の閲覧履歴入口を開けます。初期状態は有効で、モジュール設定から無効にできます。一覧の内容は Pixiv サーバーの応答に依存します。
 
-- **ローカル閲覧履歴** — 閲覧履歴ページ上部に「Pixiv / ローカル」の切り替えを追加します。ローカルタブは Pixiv のローカルデータベースから履歴を読み取り、アップロード後の削除に備えてトリガーで複製を保存します。タイトル、作者、サムネイルは必要に応じて App API から取得します。非プレミアムアカウントでは初期状態でローカルタブを表示します。
+- **ローカル閲覧履歴** — 閲覧履歴ページ上部に「Pixiv / ローカル」の切り替えを追加します。ローカルタブは Pixiv 標準の履歴リスト（`i74` adapter と標準 item レイアウト）を再利用し、データはローカルデータベースから取得、作品メタデータは必要に応じて App API から補完します。非プレミアムアカウントでは初期状態でローカルタブを表示します。
 
 - **カバーラベル** — イラストカバーの左下に `R18`、`R18G`、`AI` ラベルを表示します。初期状態は有効で、モジュール設定から無効にできます。
 
@@ -77,7 +77,7 @@ PAuxiliary は [Pixiv](https://play.google.com/store/apps/details?id=jp.pxv.andr
 | トレンドタグ長押し | 検索ページのトレンドタグクリックコールバック | DexKit の `"TrendTag(tag="` / `"SearchIllustAtTrendTag"` でデータクラスとコールバックを特定；`AbstractComposeView` をフックして長押しを判定 |
 | M3E ダイアログ | `ne.create()` / `oe.show()` | DexKit で `ne`/`je`/`oe` を特定；`create()` でタイトル、本文、ボタン、メニュー項目を読み取り、`show()` 時に Compose M3E ダイアログへ置き換え |
 | 閲覧履歴の解放 | サイドバーのナビゲーション項目クリック | `n86.n(MenuItem)` を特定；非プレミアムかつスイッチが有効なら `BrowsingHistoryActivity` を直接起動 |
-| ローカル閲覧履歴 | `BrowsingHistoryActivity` 閲覧履歴ページ | `onCreate` をフックし、`AppBarLayout` に Compose M3E の 2 セグメント切り替えを注入；ローカルタブは `pixiv` データベースを読み取り、`PAUXV_BROWSING_HISTORY` に複製し、必要に応じて App API からメタデータを取得 |
+| ローカル閲覧履歴 | `BrowsingHistoryActivity` 閲覧履歴ページ | `onCreate` をフックし、`AppBarLayout` に Compose M3E の 2 セグメント切り替えを注入；ローカルタブは宿主の `i74` adapter と標準 item レイアウトを使用し、`pixiv` データベースを読み取り、App API 経由で `ce7`/`hg7` に変換 |
 | モジュール設定 | `MainActivity` サイドバー | `NavigationView` を探し、メニュー項目を追加して全画面 Compose Dialog を開く |
 | 表示設定 | `MainActivity` サイドバー | `NavigationView` を探し、メニュー項目を追加して Web 設定を開く |
 | 詳細を表示 | ダイアログ builder の `create()` | DexKit：`"layout_inflater"` → builder パラメータクラス → `addInvoke` → builder → `create()` |
