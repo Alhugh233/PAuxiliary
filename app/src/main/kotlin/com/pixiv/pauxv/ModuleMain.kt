@@ -130,10 +130,15 @@ class ModuleMain : XposedModule() {
             Log.e(TAG, "DexKit create failed: ${e.message}", e); null
         }
 
+        val moduleApk = runCatching { getModuleApplicationInfo().sourceDir }
+            .getOrNull()
+            .orEmpty()
+
         // Unlock the original browsing history entry for non-Premium accounts.
         installHistoryUnlock(cl, bridge)
         // Add the local-history tab to Pixiv's browsing history screen.
-        installHistoryPage(cl, bridge)
+        installHistoryPage(cl, bridge, moduleApk)
+        installHistoryRecorder(cl, moduleApk)
 
         // PID search — direct class name first, DexKit fallback if it changes.
         installPidSegment(cl, bridge)
@@ -2771,7 +2776,7 @@ class ModuleMain : XposedModule() {
     // Browsing history — local tab inside Pixiv's history Activity
     // ================================================================
 
-    private fun installHistoryPage(classLoader: ClassLoader, bridge: DexKitBridge?) {
+    private fun installHistoryPage(classLoader: ClassLoader, bridge: DexKitBridge?, moduleApk: String) {
         try {
             val cls = classLoader.loadClass(HISTORY_ACTIVITY)
             val onCreate = cls.getDeclaredMethod("onCreate", android.os.Bundle::class.java)
@@ -2779,7 +2784,7 @@ class ModuleMain : XposedModule() {
                 val result = chain.proceed()
                 val activity = chain.thisObject as? Activity
                 if (activity != null) {
-                    runCatching { setupHistoryPage(activity, bridge) }
+                    runCatching { setupHistoryPage(activity, bridge, moduleApk) }
                         .onFailure { Log.e(TAG, "History: page setup failed", it) }
                 }
                 result
@@ -2790,7 +2795,7 @@ class ModuleMain : XposedModule() {
         }
     }
 
-    private fun setupHistoryPage(activity: Activity, bridge: DexKitBridge?) {
+    private fun setupHistoryPage(activity: Activity, bridge: DexKitBridge?, moduleApk: String) {
         val appBarId = idOf(activity, "app_bar")
         val segmentedId = idOf(activity, "segmented_layout")
         val containerId = idOf(activity, "segment_fragment_container")
@@ -2818,6 +2823,7 @@ class ModuleMain : XposedModule() {
             activity = activity,
             classLoader = activity.classLoader,
             bridge = bridge,
+            moduleApk = moduleApk,
             emptyText = str(
                 activity,
                 R.string.history_local_empty,
@@ -2876,6 +2882,34 @@ class ModuleMain : XposedModule() {
         if (local) localView.bringToFront()
     }
 
+
+    private fun installHistoryRecorder(classLoader: ClassLoader, moduleApk: String) {
+        try {
+            val cls = classLoader.loadClass("defpackage.iq0")
+            val method = cls.declaredMethods.firstOrNull {
+                it.name == "a" && it.parameterCount == 2
+            }
+            if (method == null) {
+                Log.w(TAG, "History: iq0 insert method not found")
+                return
+            }
+            hook(method).intercept { chain ->
+                val result = chain.proceed()
+                val model = chain.getArg(0)
+                if (model != null) {
+                    runCatching {
+                        HistoryMmkv.record(currentApplication(), moduleApk, model)
+                    }.onFailure {
+                        Log.w(TAG, "History: MMKV record hook failed: ${it.message}")
+                    }
+                }
+                result
+            }
+            Log.i(TAG, "History: MMKV recorder installed (${cls.name}.${method.name})")
+        } catch (e: Throwable) {
+            Log.e(TAG, "History: MMKV recorder hook failed", e)
+        }
+    }
 
     // ================================================================
     // Display Setting — add an item to Pixiv's NavigationView sidebar

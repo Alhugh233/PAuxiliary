@@ -78,5 +78,6 @@ dependencies {
     compileOnly(libs.libxposed.api)
     implementation(libs.libxposed.service)
     implementation(libs.dexkit)
+    implementation(libs.mmkv)
     implementation(libs.hiddenapibypass)
 }

@@ -1,0 +1,254 @@
+package com.pixiv.pauxv
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.os.Build
+import android.util.Log
+import com.tencent.mmkv.MMKV
+import com.tencent.mmkv.MMKVLogLevel
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.zip.ZipFile
+
+/**
+ * MMKV-backed local browsing history.
+ *
+ * Pixiv's own database is only used once to migrate rows written by older
+ * module versions. New history rows are mirrored from the host's local-history
+ * insert path into MMKV, so they survive Pixiv's post-upload cleanup.
+ */
+internal object HistoryMmkv {
+    private const val TAG = "PAuxiliary"
+    private const val MMKV_ID = "pauxv_local_history"
+    private const val KEY_ENTRIES = "entries"
+    private const val KEY_LEGACY_IMPORTED = "legacy_imported"
+    private const val MAX_ENTRIES = 300
+
+    private var initialized = false
+    private var kv: MMKV? = null
+    private var rootDir: String? = null
+
+    @Synchronized
+    fun prepare(context: Context?, moduleApk: String): MMKV? {
+        if (initialized) return kv
+        initialized = true
+        val app = context?.applicationContext ?: return null
+        return runCatching {
+            val dir = File(app.filesDir, "pauxv-history").apply { mkdirs() }
+            val loader = object : MMKV.LibLoader {
+                override fun loadLibrary(libName: String) {
+                    val extracted = extractLibrary(app, moduleApk, libName)
+                    if (extracted != null) {
+                        System.load(extracted.absolutePath)
+                    } else {
+                        System.loadLibrary(libName)
+                    }
+                }
+            }
+            MMKV.initialize(app, dir.absolutePath, loader, MMKVLogLevel.LevelInfo)
+            val instance = MMKV.mmkvWithID(MMKV_ID, MMKV.SINGLE_PROCESS_MODE)
+            kv = instance
+            rootDir = dir.absolutePath
+            instance
+        }.onFailure {
+            initialized = false
+            kv = null
+            Log.e(TAG, "History: MMKV init failed: ${it.message}", it)
+        }.getOrNull()
+    }
+
+    @Synchronized
+    fun load(context: Context?, moduleApk: String): List<LocalHistoryEntry> {
+        val store = prepare(context, moduleApk) ?: return emptyList()
+        importLegacyOnce(context ?: return emptyList(), store)
+        return readEntries(store)
+            .sortedWith(compareByDescending<LocalHistoryEntry> { it.createdAt })
+            .distinctBy { "${it.contentType}:${it.workId}" }
+            .take(MAX_ENTRIES)
+    }
+
+    @Synchronized
+    fun record(
+        context: Context?,
+        moduleApk: String,
+        workId: Long,
+        userId: Long,
+        viewName: String?,
+        viewData: String?,
+        contentType: String,
+        createdAt: Long
+    ) {
+        if (workId <= 0L || contentType.isBlank()) return
+        val store = prepare(context, moduleApk) ?: return
+        val entry = LocalHistoryEntry(
+            workId = workId,
+            userId = userId,
+            viewName = viewName,
+            viewData = viewData,
+            contentType = contentType,
+            createdAt = if (createdAt > 0L) createdAt else System.currentTimeMillis()
+        )
+        val entries = readEntries(store)
+            .filterNot { it.workId == entry.workId && it.contentType == entry.contentType }
+            .toMutableList()
+        entries.add(0, entry)
+        writeEntries(store, entries.take(MAX_ENTRIES))
+        Log.i(TAG, "History: MMKV record ${entry.contentType}:${entry.workId}")
+    }
+
+    /**
+     * Mirror a jq0 (host local-history model) without depending on its class
+     * from the module. Field names are stable for Pixiv 6.205.0.
+     */
+    fun record(context: Context?, moduleApk: String, model: Any) {
+        runCatching {
+            val fields = model.javaClass.declaredFields
+            fun field(name: String) = fields.firstOrNull { it.name == name }
+                ?.apply { isAccessible = true }
+                ?.get(model)
+            val workId = (field("b") as? Number)?.toLong() ?: return
+            val userId = (field("c") as? Number)?.toLong() ?: 0L
+            val viewName = field("d") as? String
+            val viewData = field("e") as? String
+            val contentType = field("f") as? String ?: return
+            val createdAt = (field("g") as? Number)?.toLong() ?: System.currentTimeMillis()
+            record(
+                context = context,
+                moduleApk = moduleApk,
+                workId = workId,
+                userId = userId,
+                viewName = viewName,
+                viewData = viewData,
+                contentType = contentType,
+                createdAt = createdAt
+            )
+        }.onFailure { Log.w(TAG, "History: MMKV model record failed: ${it.message}") }
+    }
+
+    private fun readEntries(store: MMKV): MutableList<LocalHistoryEntry> {
+        val raw = store.decodeString(KEY_ENTRIES) ?: return mutableListOf()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    val workId = obj.optLong("workId")
+                    val contentType = obj.optString("contentType")
+                    if (workId <= 0L || contentType.isBlank()) continue
+                    add(
+                        LocalHistoryEntry(
+                            workId = workId,
+                            userId = obj.optLong("userId"),
+                            viewName = obj.optString("viewName").takeIf { it.isNotEmpty() },
+                            viewData = obj.optString("data").takeIf { it.isNotEmpty() },
+                            contentType = contentType,
+                            createdAt = obj.optLong("createdAt")
+                        )
+                    )
+                }
+            }.toMutableList()
+        }.getOrElse {
+            Log.w(TAG, "History: MMKV decode failed: ${it.message}")
+            mutableListOf()
+        }
+    }
+
+    private fun writeEntries(store: MMKV, entries: List<LocalHistoryEntry>) {
+        val array = JSONArray()
+        for (entry in entries) {
+            array.put(
+                JSONObject()
+                    .put("workId", entry.workId)
+                    .put("userId", entry.userId)
+                    .put("viewName", entry.viewName ?: "")
+                    .put("data", entry.viewData ?: "")
+                    .put("contentType", entry.contentType)
+                    .put("createdAt", entry.createdAt)
+            )
+        }
+        store.encode(KEY_ENTRIES, array.toString())
+    }
+
+    private fun importLegacyOnce(context: Context, store: MMKV) {
+        if (store.decodeBool(KEY_LEGACY_IMPORTED, false)) return
+        runCatching {
+            val legacy = readLegacy(context)
+            if (legacy.isNotEmpty()) {
+                val merged = (readEntries(store) + legacy)
+                    .sortedWith(compareByDescending<LocalHistoryEntry> { it.createdAt })
+                    .distinctBy { "${it.contentType}:${it.workId}" }
+                    .take(MAX_ENTRIES)
+                writeEntries(store, merged)
+                Log.i(TAG, "History: imported ${legacy.size} legacy rows into MMKV")
+            }
+            store.encode(KEY_LEGACY_IMPORTED, true)
+        }.onFailure { Log.w(TAG, "History: legacy import failed: ${it.message}") }
+    }
+
+    private fun readLegacy(context: Context): List<LocalHistoryEntry> {
+        val dbFile = context.getDatabasePath("pixiv")
+        if (!dbFile.exists()) return emptyList()
+        val db = runCatching {
+            SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY)
+        }.getOrNull() ?: return emptyList()
+        try {
+            for (table in arrayOf("PAUXV_BROWSING_HISTORY", "BROWSING_HISTORY")) {
+                val rows = runCatching { queryLegacy(db, table) }.getOrNull()
+                if (!rows.isNullOrEmpty()) return rows
+            }
+            return emptyList()
+        } finally {
+            runCatching { db.close() }
+        }
+    }
+
+    private fun queryLegacy(db: SQLiteDatabase, table: String): List<LocalHistoryEntry> {
+        val sql = "SELECT WORK_ID, USER_ID, VIEW_NAME, DATA, CONTENT_TYPE, CREATED_AT " +
+            "FROM $table WHERE CONTENT_TYPE IN ('illust', 'manga', 'novel') " +
+            "ORDER BY CREATED_AT DESC LIMIT $MAX_ENTRIES"
+        db.rawQuery(sql, null).use { cursor ->
+            val rows = ArrayList<LocalHistoryEntry>()
+            while (cursor.moveToNext()) {
+                val workId = cursor.getLong(0)
+                if (workId <= 0L) continue
+                rows += LocalHistoryEntry(
+                    workId = workId,
+                    userId = if (cursor.isNull(1)) 0L else cursor.getLong(1),
+                    viewName = if (cursor.isNull(2)) null else cursor.getString(2),
+                    viewData = if (cursor.isNull(3)) null else cursor.getString(3),
+                    contentType = cursor.getString(4),
+                    createdAt = cursor.getLong(5)
+                )
+            }
+            return rows
+        }
+    }
+
+    private fun extractLibrary(context: Context, moduleApk: String, name: String): File? {
+        if (moduleApk.isBlank()) return null
+        return runCatching {
+            ZipFile(moduleApk).use { zip ->
+                for (abi in Build.SUPPORTED_ABIS) {
+                    val entry = zip.getEntry("lib/$abi/lib$name.so") ?: continue
+                    val dir = File(context.codeCacheDir, "pauxv-mmkv/$abi").apply { mkdirs() }
+                    val target = File(dir, "lib$name.so")
+                    if (!target.exists() || target.length() != entry.size) {
+                        target.delete()
+                        zip.getInputStream(entry).use { input ->
+                            target.outputStream().use { output -> input.copyTo(output) }
+                        }
+                    }
+                    target.setReadable(true, false)
+                    target.setExecutable(true, false)
+                    target.setWritable(false, false)
+                    return target
+                }
+            }
+            null
+        }.getOrElse {
+            Log.w(TAG, "History: MMKV library extract failed ($name): ${it.message}")
+            null
+        }
+    }
+}

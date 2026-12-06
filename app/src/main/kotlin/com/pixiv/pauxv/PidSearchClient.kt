@@ -68,45 +68,6 @@ internal object PidSearchClient {
     }
 
     /**
-     * Load the small amount of metadata needed by the local browsing-history
-     * list. The local Pixiv database only stores IDs and timestamps, so the
-     * title, author and thumbnail come from the same app API used elsewhere in
-     * the module.
-     */
-    fun historyDetail(
-        context: Context,
-        contentType: String,
-        workId: Long
-    ): HistoryWorkDetail? {
-        val headers = requestHeaders(context) ?: return null
-        return if (contentType == "novel") {
-            val root = getJson(headers, "/v2/novel/detail?novel_id=$workId")
-                ?: return null
-            val novel = root.optJSONObject("novel") ?: return null
-            HistoryWorkDetail(
-                title = novel.optString("title").trim(),
-                author = userSubtitle(novel.optJSONObject("user")),
-                thumbnailUrl = previewUrl(novel),
-                kind = "novel",
-                isR18 = novel.optInt("x_restrict") > 0
-            )
-        } else {
-            val root = getJson(
-                headers,
-                "/v1/illust/detail?filter=for_android&illust_id=$workId"
-            ) ?: return null
-            val illust = root.optJSONObject("illust") ?: return null
-            HistoryWorkDetail(
-                title = illust.optString("title").trim(),
-                author = userSubtitle(illust.optJSONObject("user")),
-                thumbnailUrl = previewUrl(illust),
-                kind = illust.optString("type").ifBlank { contentType },
-                isR18 = illust.optInt("x_restrict") > 0
-            )
-        }
-    }
-
-    /**
      * Raw detail object used by the native browsing-history adapter. The
      * native adapter consumes Pixiv's own DTO -> domain mappers, so the module
      * only has to provide the API detail payload.

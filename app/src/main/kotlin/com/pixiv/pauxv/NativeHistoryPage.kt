@@ -26,6 +26,7 @@ internal class NativeHistoryPage(
     private val activity: Activity,
     private val classLoader: ClassLoader,
     private val bridge: DexKitBridge?,
+    private val moduleApk: String,
     private val emptyText: String
 ) {
     val view: View
@@ -81,7 +82,7 @@ internal class NativeHistoryPage(
         started = true
         Thread {
             val entries = runCatching {
-                LocalHistoryStore.load(activity).take(120)
+                HistoryMmkv.load(activity, moduleApk).take(120)
             }.getOrDefault(emptyList())
             val models = buildNativeModels(activity, classLoader, bridge, entries)
             activity.runOnUiThread {
