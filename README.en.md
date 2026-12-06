@@ -14,6 +14,8 @@ PAuxiliary is an LSPosed helper module for [Pixiv](https://play.google.com/store
 
 - **Browsing history unlock** — Non-premium accounts can open Pixiv's original browsing history entry. Enabled by default; can be disabled in module settings. The list itself still depends on Pixiv's server response.
 
+- **Local browsing history** — Adds a "Pixiv / Local" switch at the top of the browsing history page. The local tab reads records from Pixiv's local database and keeps a trigger-mirrored copy so Pixiv's post-upload cleanup doesn't erase them; titles, authors, and thumbnails are loaded from the app API on demand. Non-premium accounts open the local tab by default.
+
 - **Cover badges** — Shows `R18`, `R18G`, and `AI` badges at the bottom-left of illust covers. Enabled by default; can be disabled in module settings.
 
 - **R18/R18G blur** — Blurs R18/R18G illust covers and work detail previews. The blur radius is adjustable (5–50dp, default 24dp). Enabled by default; cover blur and detail blur can be disabled separately in module settings. Android 12+ uses `RenderEffect` for real-time blur; Android 11 and below falls back to reduced opacity plus a dark color filter.
@@ -75,6 +77,7 @@ PAuxiliary is an LSPosed helper module for [Pixiv](https://play.google.com/store
 | Trend tag long-press | Trend tag click callback on the search page | DexKit uses `"TrendTag(tag="` / `"SearchIllustAtTrendTag"` to locate the data class and callback; hooks `AbstractComposeView` to detect long presses |
 | M3E dialogs | `ne.create()` / `oe.show()` | DexKit locates `ne`/`je`/`oe`; `create()` reads title, message, buttons, and items; `show()` replaces the native dialog with a Compose M3E dialog |
 | Browsing history unlock | Sidebar navigation item click | Locates `n86.n(MenuItem)`; when non-Premium and the toggle is on, starts `BrowsingHistoryActivity` directly |
+| Local browsing history | `BrowsingHistoryActivity` history screen | Hooks `onCreate`, injects a Compose M3E two-segment switch into `AppBarLayout`; the local tab reads the `pixiv` database, mirrors rows into `PAUXV_BROWSING_HISTORY`, and fills metadata from the app API on demand |
 | Module settings | `MainActivity` sidebar | Finds `NavigationView`, adds a menu item, and opens a full-screen Compose Dialog |
 | Display settings | `MainActivity` sidebar | Finds `NavigationView`, adds a menu item, and opens the web settings |
 | View details | Dialog builder's `create()` | DexKit: `"layout_inflater"` → builder params class → `addInvoke` → builder → `create()` |

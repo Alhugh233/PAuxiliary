@@ -54,12 +54,8 @@ internal object PidSearchClient {
     private const val AUTH_TOKEN_TYPE = "unlimited"
 
     fun search(context: Context, pid: Long): List<PidSearchResult> {
-        val token = accessToken(context)
+        val headers = requestHeaders(context)
             ?: throw PidSearchException("No Pixiv login token")
-        val appVersion = runCatching {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        }.getOrNull()?.takeIf { it.isNotBlank() } ?: "6.205.0"
-        val headers = requestHeaders(token, appVersion)
 
         val results = ArrayList<PidSearchResult>(5)
         addResult(results, queryIllust(headers, pid))
@@ -69,6 +65,53 @@ internal object PidSearchClient {
         addResult(results, queryNovelSeries(headers, pid))
         android.util.Log.i("PAuxiliary", "PID search $pid: ${results.size} result(s)")
         return results
+    }
+
+    /**
+     * Load the small amount of metadata needed by the local browsing-history
+     * list. The local Pixiv database only stores IDs and timestamps, so the
+     * title, author and thumbnail come from the same app API used elsewhere in
+     * the module.
+     */
+    fun historyDetail(
+        context: Context,
+        contentType: String,
+        workId: Long
+    ): HistoryWorkDetail? {
+        val headers = requestHeaders(context) ?: return null
+        return if (contentType == "novel") {
+            val root = getJson(headers, "/v2/novel/detail?novel_id=$workId")
+                ?: return null
+            val novel = root.optJSONObject("novel") ?: return null
+            HistoryWorkDetail(
+                title = novel.optString("title").trim(),
+                author = userSubtitle(novel.optJSONObject("user")),
+                thumbnailUrl = previewUrl(novel),
+                kind = "novel",
+                isR18 = novel.optInt("x_restrict") > 0
+            )
+        } else {
+            val root = getJson(
+                headers,
+                "/v1/illust/detail?filter=for_android&illust_id=$workId"
+            ) ?: return null
+            val illust = root.optJSONObject("illust") ?: return null
+            HistoryWorkDetail(
+                title = illust.optString("title").trim(),
+                author = userSubtitle(illust.optJSONObject("user")),
+                thumbnailUrl = previewUrl(illust),
+                kind = illust.optString("type").ifBlank { contentType },
+                isR18 = illust.optInt("x_restrict") > 0
+            )
+        }
+    }
+
+    private fun requestHeaders(context: Context): Map<String, String>? {
+        val token = accessToken(context) ?: return null
+        val appVersion = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: "6.205.0"
+        return requestHeaders(token, appVersion)
     }
 
     private fun addResult(results: MutableList<PidSearchResult>, result: PidSearchResult?) {

@@ -132,6 +132,8 @@ class ModuleMain : XposedModule() {
 
         // Unlock the original browsing history entry for non-Premium accounts.
         installHistoryUnlock(cl, bridge)
+        // Add the local-history tab to Pixiv's browsing history screen.
+        installHistoryPage(cl)
 
         // PID search — direct class name first, DexKit fallback if it changes.
         installPidSegment(cl, bridge)
@@ -2762,6 +2764,120 @@ class ModuleMain : XposedModule() {
             Log.i(TAG, "History: unlock hook installed (${navClass.name}.${method.name})")
         } catch (e: Throwable) {
             Log.e(TAG, "History: unlock hook failed", e)
+        }
+    }
+
+    // ================================================================
+    // Browsing history — local tab inside Pixiv's history Activity
+    // ================================================================
+
+    private fun installHistoryPage(classLoader: ClassLoader) {
+        try {
+            val cls = classLoader.loadClass(HISTORY_ACTIVITY)
+            val onCreate = cls.getDeclaredMethod("onCreate", android.os.Bundle::class.java)
+            hook(onCreate).intercept { chain ->
+                val result = chain.proceed()
+                val activity = chain.thisObject as? Activity
+                if (activity != null) {
+                    runCatching { setupHistoryPage(activity) }
+                        .onFailure { Log.e(TAG, "History: page setup failed", it) }
+                }
+                result
+            }
+            Log.i(TAG, "History: page hook installed")
+        } catch (e: Throwable) {
+            Log.e(TAG, "History: page hook failed", e)
+        }
+    }
+
+    private fun setupHistoryPage(activity: Activity) {
+        val appBarId = idOf(activity, "app_bar")
+        val segmentedId = idOf(activity, "segmented_layout")
+        val containerId = idOf(activity, "segment_fragment_container")
+        if (appBarId == 0 || containerId == 0) {
+            Log.w(TAG, "History: page views not found")
+            return
+        }
+        val appBar = activity.findViewById<ViewGroup>(appBarId) ?: return
+        val container = activity.findViewById<ViewGroup>(containerId) ?: return
+        val segmented = if (segmentedId != 0) {
+            activity.findViewById<View>(segmentedId)
+        } else {
+            null
+        }
+        val resources = moduleResources(activity)
+        if (resources == null) {
+            Log.w(TAG, "History: module resources unavailable")
+            return
+        }
+        val owner = SettingsComposeOwner(activity)
+        tagHistoryComposeOwner(activity, owner)
+        val startLocal = !isPremiumAccount()
+
+        val localView = createLocalHistoryView(
+            activity = activity,
+            owner = owner,
+            hostContext = activity,
+            moduleResources = resources,
+            onOpen = { entry -> openLocalHistoryEntry(activity, entry) }
+        )
+        val modeBar = createHistoryModeBar(
+            activity = activity,
+            owner = owner,
+            hostContext = activity,
+            moduleResources = resources,
+            initialLocal = startLocal,
+            onSelect = { local -> applyHistoryMode(localView, segmented, local) }
+        )
+
+        val index = segmented?.let { appBar.indexOfChild(it) }
+            ?.takeIf { it >= 0 } ?: appBar.childCount
+        appBar.addView(
+            modeBar,
+            index,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(activity, 64)
+            )
+        )
+        container.addView(
+            localView,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        // The history fragments are usually committed after onCreate returns.
+        // Keep the local page above them when they are added later.
+        container.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
+            override fun onChildViewAdded(parent: ViewGroup, child: View) {
+                if (child !== localView && localView.visibility == View.VISIBLE) {
+                    localView.bringToFront()
+                }
+            }
+
+            override fun onChildViewRemoved(parent: ViewGroup, child: View) = Unit
+        })
+        applyHistoryMode(localView, segmented, startLocal)
+        Log.i(TAG, "History: local tab installed (local=$startLocal)")
+    }
+
+    private fun applyHistoryMode(localView: View, segmented: View?, local: Boolean) {
+        localView.visibility = if (local) View.VISIBLE else View.GONE
+        segmented?.visibility = if (local) View.GONE else View.VISIBLE
+        if (local) localView.bringToFront()
+    }
+
+    private fun openLocalHistoryEntry(activity: Activity, entry: LocalHistoryEntry) {
+        when (entry.contentType) {
+            "novel" -> openPid(activity, entry.workId, NOVEL_ACTIVITY, "NOVEL_ID")
+            "user" -> openPid(
+                activity,
+                entry.userId.takeIf { it > 0L } ?: entry.workId,
+                USER_ACTIVITY,
+                "USER_ID"
+            )
+            else -> openPid(activity, entry.workId, ILLUST_ACTIVITY, "ILLUST_ID")
         }
     }
 

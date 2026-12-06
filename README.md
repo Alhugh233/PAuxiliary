@@ -14,6 +14,8 @@ PAuxiliary 是适用于 [Pixiv](https://play.google.com/store/apps/details?id=jp
 
 - **浏览记录解锁** — 非高级版也可以打开 Pixiv 原生的浏览记录入口。默认开启，可在模块设置中关闭；列表内容仍取决于 Pixiv 服务端返回。
 
+- **本地浏览记录** — 浏览记录页顶部新增「Pixiv 官方 / 本地」切换。本地页直接读取 Pixiv 本地数据库中的浏览记录，并用触发器镜像保存一份，避免上传后被清理；标题、作者和封面会按需从 Pixiv API 获取。非高级版默认进入本地页。
+
 - **封面特殊标签** — 在插画封面左下角显示 `R18`、`R18G`、`AI` 标签，方便快速识别。默认开启，可在模块设置中关闭。
 
 - **R18/R18G 模糊** — 对 R18/R18G 的插画封面和作品详情预览图进行模糊处理，模糊半径可调（5–50dp，默认 24dp）。默认开启，可在模块设置中分别关闭封面模糊和详情模糊。Android 12 及以上使用 `RenderEffect` 实时模糊；Android 11 及以下使用降低透明度与深色滤镜兜底。
@@ -75,6 +77,7 @@ PAuxiliary 是适用于 [Pixiv](https://play.google.com/store/apps/details?id=jp
 | 趋势标签长按 | 搜索页趋势标签点击回调 | DexKit 用 `"TrendTag(tag="` / `"SearchIllustAtTrendTag"` 定位数据类与回调；Hook `AbstractComposeView` 判断长按 |
 | M3E 弹窗 | `ne.create()` / `oe.show()` | DexKit 定位 `ne`/`je`/`oe`；`create()` 读取标题、正文、按钮和菜单项，`show()` 时替换为 Compose M3E 弹窗 |
 | 浏览记录解锁 | 侧边栏导航 item 点击 | 定位 `n86.n(MenuItem)`；非 Premium 且开关开启时直接启动 `BrowsingHistoryActivity` |
+| 本地浏览记录 | `BrowsingHistoryActivity` 浏览记录页 | Hook `onCreate`，在 `AppBarLayout` 注入 Compose M3E 双段切换；本地页读取 `pixiv` 数据库并镜像到 `PAUXV_BROWSING_HISTORY`，按需调用 App API 补全元数据 |
 | 模块设置 | `MainActivity` 侧边栏 | 查找 `NavigationView`，添加菜单项并打开 Compose 全屏 Dialog |
 | 显示设置 | `MainActivity` 侧边栏 | 查找 `NavigationView`，添加菜单项并打开网页设置 |
 | 查看详情 | 对话框 builder 的 `create()` | DexKit: `"layout_inflater"` → builder 参数类 → `addInvoke` → builder → `create()` |
