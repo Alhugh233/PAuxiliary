@@ -16,6 +16,7 @@ PAuxiliary is an LSPosed helper module for [Pixiv](https://play.google.com/store
 
 - **Local browsing history** — Adds a "Pixiv / Local" switch at the top of the browsing history page. The local tab reuses Pixiv's native history list (native history adapter and native item layouts); records are written to MMKV and metadata is filled from the app API on demand. Non-premium accounts open the local tab by default.
 The two top tabs only switch the data source: server history or local MMKV; the list UI remains Pixiv's native history page.
+
 - **GitHub cloud sync** — Configure a GitHub repository, branch, file path and token in module settings to merge local browsing history into a JSON file in that repository. Supports manual sync, auto sync on startup/history page open, and a 6-hour periodic sync. The token is encrypted with Android Keystore and never included in the uploaded data.
 
 - **Cover badges** — Shows `R18`, `R18G`, and `AI` badges at the bottom-left of illust covers. Enabled by default; can be disabled in module settings.

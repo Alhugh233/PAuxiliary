@@ -16,6 +16,7 @@ PAuxiliary 是适用于 [Pixiv](https://play.google.com/store/apps/details?id=jp
 
 - **本地浏览记录** — 浏览记录页顶部新增「Pixiv 官方 / 本地」切换。本地页复用 Pixiv 原生历史列表（原生历史 adapter 与原生 item 布局）；浏览记录写入 MMKV，作品元数据按需通过 App API 补全。非高级版默认进入本地页。
 两个顶栏只切换数据来源：服务端历史 / 本地 MMKV；列表 UI 仍然是 Pixiv 原生历史页。
+
 - **GitHub 云同步** — 模块设置中可配置 GitHub 仓库、分支、文件路径和 Token，把本地浏览记录双向合并到仓库内的 JSON 文件。支持手动同步、启动/打开浏览记录页时自动同步、每 6 小时定时同步。Token 使用 Android Keystore 加密，仅保存在本机，不会写入同步内容。
 
 - **封面特殊标签** — 在插画封面左下角显示 `R18`、`R18G`、`AI` 标签，方便快速识别。默认开启，可在模块设置中关闭。
