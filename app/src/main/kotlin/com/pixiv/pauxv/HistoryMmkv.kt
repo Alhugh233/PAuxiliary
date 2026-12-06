@@ -115,6 +115,26 @@ internal object HistoryMmkv {
      * Mirror a host local-history model (6.206.0: pq0) without depending on
      * its class from the module. Field names b..g are stable for that build.
      */
+    /**
+     * True when the object looks like Pixiv's BROWSING_HISTORY entity
+     * (6.206.0: pq0 — Long workId/userId, String viewName/data/contentType,
+     * long createdAt).
+     */
+    fun isHistoryModel(model: Any): Boolean {
+        val fields = model.javaClass.declaredFields
+        fun type(name: String) = fields.firstOrNull { it.name == name }?.type
+        val looksLikeEntity = type("b") == java.lang.Long::class.java &&
+            type("c") == java.lang.Long::class.java &&
+            type("f") == String::class.java &&
+            type("g") == java.lang.Long.TYPE
+        if (!looksLikeEntity) return false
+        // The Room binder handles several entities; keep the semantic marker
+        // from Pixiv's data-class toString to avoid recording unrelated rows.
+        return model.javaClass.name == "defpackage.pq0" ||
+            runCatching { model.toString().startsWith("BrowsingHistoryDbModel(") }
+                .getOrDefault(false)
+    }
+
     fun record(context: Context?, moduleApk: String, model: Any) {
         runCatching {
             val fields = model.javaClass.declaredFields

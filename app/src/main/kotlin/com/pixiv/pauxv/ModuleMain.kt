@@ -139,7 +139,7 @@ class ModuleMain : XposedModule() {
         // Add the local-history tab to Pixiv's browsing history screen.
         installHistoryPage(cl, bridge, moduleApk)
         installHistoryBackendHook(cl)
-        installHistoryRecorder(cl, moduleApk)
+        installHistoryRecorder(cl, bridge, moduleApk)
 
         // PID search — direct class name first, DexKit fallback if it changes.
         installPidSegment(cl, bridge)
@@ -2886,31 +2886,58 @@ class ModuleMain : XposedModule() {
         }
     }
 
-    private fun installHistoryRecorder(classLoader: ClassLoader, moduleApk: String) {
+    private fun installHistoryRecorder(
+        classLoader: ClassLoader,
+        bridge: DexKitBridge?,
+        moduleApk: String
+    ) {
         try {
             // 6.206.0: oq0.a(pq0, Continuation) inserts a local history row.
-            val cls = runCatching { classLoader.loadClass("defpackage.oq0") }
-                .getOrElse { classLoader.loadClass("defpackage.iq0") }
-            val method = cls.declaredMethods.firstOrNull {
-                it.name == "a" && it.parameterCount == 2 &&
-                    it.parameterTypes[0].name.endsWith("q0")
-            } ?: run {
-                Log.w(TAG, "History: recorder method not found in ${cls.name}")
+            for (name in arrayOf("defpackage.oq0", "defpackage.iq0")) {
+                val cls = runCatching { classLoader.loadClass(name) }.getOrNull() ?: continue
+                val method = cls.declaredMethods.firstOrNull {
+                    it.name == "a" && it.parameterCount == 2 &&
+                        it.parameterTypes[0].name.endsWith("q0")
+                } ?: continue
+                hook(method).intercept { chain ->
+                    recordHistoryModel(moduleApk, chain.getArg(0))
+                    chain.proceed()
+                }
+                Log.i(TAG, "History: MMKV recorder installed (${cls.name}.${method.name})")
                 return
             }
-            hook(method).intercept { chain ->
-                runCatching {
-                    chain.getArg(0)?.let {
-                        HistoryMmkv.record(currentApplication(), moduleApk, it)
-                    }
-                }.onFailure {
-                    Log.w(TAG, "History: MMKV record hook failed: ${it.message}")
+
+            // Fallback: hook the Room binder that executes the history insert.
+            if (bridge != null && bridge.isValid) {
+                val classes = bridge.findClass {
+                    matcher { addUsingString("INSERT OR ABORT INTO `BROWSING_HISTORY`") }
                 }
-                chain.proceed()
+                for (classData in classes) {
+                    val cls = runCatching { classData.getInstance(classLoader) }.getOrNull()
+                        ?: continue
+                    val method = cls.declaredMethods.firstOrNull {
+                        it.parameterCount == 2 && it.parameterTypes[1] == Any::class.java
+                    } ?: continue
+                    hook(method).intercept { chain ->
+                        recordHistoryModel(moduleApk, chain.getArg(1))
+                        chain.proceed()
+                    }
+                    Log.i(TAG, "History: MMKV recorder installed (${cls.name}.${method.name})")
+                    return
+                }
             }
-            Log.i(TAG, "History: MMKV recorder installed (${cls.name}.${method.name})")
+            Log.w(TAG, "History: recorder unavailable, relying on SQLite merge")
         } catch (e: Throwable) {
             Log.e(TAG, "History: MMKV recorder hook failed", e)
+        }
+    }
+
+    private fun recordHistoryModel(moduleApk: String, model: Any?) {
+        if (model == null || !HistoryMmkv.isHistoryModel(model)) return
+        runCatching {
+            HistoryMmkv.record(currentApplication(), moduleApk, model)
+        }.onFailure {
+            Log.w(TAG, "History: MMKV record hook failed: ${it.message}")
         }
     }
 

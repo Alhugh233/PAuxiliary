@@ -88,7 +88,7 @@ internal class HistoryBackendController(
 
     fun onAdapterSet(view: View?, adapter: Any?): Any? {
         if (view == null || adapter == null) return null
-        val history = isHistoryView(view) || isHistoryAdapter(adapter.javaClass)
+        val history = isHistoryView(view) || isHistoryAdapter(adapter)
         if (!history) return null
 
         historyViews.add(view)
@@ -239,19 +239,26 @@ internal class HistoryBackendController(
         }
     }
 
-    private fun isNovelAdapter(adapter: Any): Boolean {
+    /** The adapter's screen-type enum, e.g. BROWSING_HISTORY_ILLUST_MANGA. */
+    private fun historyScreenEnum(adapter: Any): Enum<*>? {
         var cls: Class<*>? = adapter.javaClass
-        while (cls != null) {
+        while (cls != null && cls != Any::class.java) {
             for (field in cls.declaredFields) {
                 if (Modifier.isStatic(field.modifiers)) continue
                 field.isAccessible = true
                 val value = runCatching { field.get(adapter) }.getOrNull() as? Enum<*> ?: continue
-                if (value.name.contains("NOVEL")) return true
-                if (value.name.contains("ILLUST")) return false
+                if (value.name.contains("BROWSING_HISTORY")) return value
+                // p84 is also used by collection screens (COLLECTION_*) and
+                // the illust detail pager. Those are not history lists.
+                if (value.name.contains("COLLECTION")) return null
             }
             cls = cls.superclass
         }
-        return false
+        return null
+    }
+
+    private fun isNovelAdapter(adapter: Any): Boolean {
+        return historyScreenEnum(adapter)?.name?.contains("NOVEL") == true
     }
 
     private fun invokeInsert(adapter: Any, models: List<Any>, novel: Boolean) {
@@ -352,42 +359,47 @@ private data class NativeHistoryModels(
 )
 
 /** Methods that append a page of items: void foo(Collection/List). */
+private fun declaredCollectionInsertMethods(cls: Class<*>): List<Method> {
+    val result = ArrayList<Method>()
+    for (method in cls.declaredMethods) {
+        if (method.parameterCount != 1) continue
+        if (method.returnType != Void.TYPE) continue
+        if (Modifier.isStatic(method.modifiers)) continue
+        if (method.isBridge || method.isSynthetic) continue
+        val type = method.parameterTypes[0]
+        if (type == Any::class.java) continue
+        if (!type.isAssignableFrom(ArrayList::class.java)) continue
+        result.add(method)
+    }
+    return result
+}
+
 private fun collectionInsertMethods(cls: Class<*>): List<Method> {
     val result = ArrayList<Method>()
     var current: Class<*>? = cls
     while (current != null && current != Any::class.java) {
-        for (method in current.declaredMethods) {
-            if (method.parameterCount != 1) continue
-            if (method.returnType != Void.TYPE) continue
-            if (Modifier.isStatic(method.modifiers)) continue
-            if (method.isBridge || method.isSynthetic) continue
-            val type = method.parameterTypes[0]
-            if (type == Any::class.java) continue
-            if (!type.isAssignableFrom(ArrayList::class.java)) continue
-            result.add(method)
-        }
+        result.addAll(declaredCollectionInsertMethods(current))
         current = current.superclass
     }
     return result
 }
 
-private fun isHistoryAdapter(cls: Class<*>): Boolean {
-    // 6.206.0: defpackage.p84 with f(List)/i(List); 6.205.0: i74.
-    if (cls.name == "defpackage.p84" || cls.name == "defpackage.i74") return true
-    if (collectionInsertMethods(cls).size < 2) return false
-    // Future builds: require the screen-type enum carried by the adapter.
-    var current: Class<*>? = cls
+private fun isHistoryAdapter(adapter: Any): Boolean {
+    if (collectionInsertMethods(adapter.javaClass).size < 2) return false
+    // p84 is shared by history, collection and detail-pager screens, so the
+    // screen enum must say BROWSING_HISTORY rather than COLLECTION_*/ILLUST_*.
+    return hasBrowsingHistoryEnum(adapter)
+}
+
+private fun hasBrowsingHistoryEnum(adapter: Any): Boolean {
+    var current: Class<*>? = adapter.javaClass
     while (current != null && current != Any::class.java) {
         for (field in current.declaredFields) {
-            val type = field.type
-            if (!type.isEnum) continue
-            val constants = type.enumConstants ?: continue
-            if (constants.any {
-                    (it as? Enum<*>)?.name?.contains("BROWSING_HISTORY") == true
-                }
-            ) {
-                return true
-            }
+            if (Modifier.isStatic(field.modifiers)) continue
+            field.isAccessible = true
+            val value = runCatching { field.get(adapter) }.getOrNull() as? Enum<*> ?: continue
+            if (value.name.contains("BROWSING_HISTORY")) return true
+            if (value.name.contains("COLLECTION")) return false
         }
         current = current.superclass
     }
