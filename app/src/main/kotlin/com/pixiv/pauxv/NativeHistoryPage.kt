@@ -13,6 +13,7 @@ import java.lang.reflect.Method
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import org.luckypray.dexkit.DexKitBridge
 
 /**
  * Native browsing-history page.
@@ -24,6 +25,7 @@ import java.util.concurrent.TimeUnit
 internal class NativeHistoryPage(
     private val activity: Activity,
     private val classLoader: ClassLoader,
+    private val bridge: DexKitBridge?,
     private val emptyText: String
 ) {
     val view: View
@@ -65,7 +67,7 @@ internal class NativeHistoryPage(
                 Gravity.CENTER
             )
         )
-        adapter = createNativeAdapter(activity, classLoader)
+        adapter = createNativeAdapter(activity, classLoader, bridge)
         val currentRecycler = recycler
         val currentAdapter = adapter
         if (currentRecycler != null && currentAdapter != null) {
@@ -81,17 +83,16 @@ internal class NativeHistoryPage(
             val entries = runCatching {
                 LocalHistoryStore.load(activity).take(120)
             }.getOrDefault(emptyList())
-            val models = buildNativeModels(activity, classLoader, entries)
+            val models = buildNativeModels(activity, classLoader, bridge, entries)
             activity.runOnUiThread {
                 if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                 val currentAdapter = adapter
                 if (currentAdapter != null && models != null) {
                     runCatching {
-                        setIllustFeedContext(currentAdapter, classLoader)
                         addIllusts(currentAdapter, models.illusts)
                     }.onFailure { Log.e(TAG, "History: native illust feed failed", it) }
                     runCatching {
-                        setNovelFeedContext(currentAdapter, classLoader)
+                        setNovelFeedContext(currentAdapter, classLoader, bridge)
                         addNovels(currentAdapter, models.novels)
                     }.onFailure { Log.e(TAG, "History: native novel feed failed", it) }
                 }
@@ -115,6 +116,154 @@ private data class NativeHistoryModels(
     val illusts: List<Any>,
     val novels: List<Any>
 )
+
+private fun findHistoryAdapterClass(
+    bridge: DexKitBridge?,
+    classLoader: ClassLoader
+): Class<*>? {
+    if (bridge != null && bridge.isValid) {
+        runCatching {
+            val classes = bridge.findClass {
+                matcher { addUsingString("addItem") }
+            }
+            for (classData in classes) {
+                val cls = classData.getInstance(classLoader)
+                if (isHistoryAdapter(cls)) {
+                    Log.i(TAG, "History: adapter=${cls.name} via DexKit")
+                    return cls
+                }
+            }
+        }.onFailure { Log.w(TAG, "History: DexKit adapter search failed: ${it.message}") }
+    }
+    return runCatching {
+        Class.forName("defpackage.i74", false, classLoader).also {
+            Log.i(TAG, "History: adapter=${it.name} via fallback")
+        }
+    }.getOrNull()
+}
+
+private fun isHistoryAdapter(cls: Class<*>): Boolean {
+    val hasIllust = cls.declaredMethods.any {
+        it.name == "a" && it.parameterCount == 1 &&
+            List::class.java.isAssignableFrom(it.parameterTypes[0])
+    }
+    val hasNovel = cls.declaredMethods.any {
+        it.name == "e" && it.parameterCount == 1 &&
+            List::class.java.isAssignableFrom(it.parameterTypes[0])
+    }
+    return hasIllust && hasNovel
+}
+
+private fun findEnumClass(
+    bridge: DexKitBridge?,
+    classLoader: ClassLoader,
+    marker: String,
+    requiredConstant: String,
+    fallback: String
+): Class<*>? {
+    if (bridge != null && bridge.isValid) {
+        runCatching {
+            val classes = bridge.findClass {
+                matcher { addUsingString(marker) }
+            }
+            for (classData in classes) {
+                val cls = classData.getInstance(classLoader)
+                if (cls.isEnum && cls.enumConstants?.any {
+                        (it as? Enum<*>)?.name == requiredConstant
+                    } == true
+                ) {
+                    Log.i(TAG, "History: enum ${cls.name} via DexKit ($marker)")
+                    return cls
+                }
+            }
+        }.onFailure { Log.w(TAG, "History: DexKit enum $marker failed: ${it.message}") }
+    }
+    return runCatching {
+        Class.forName(fallback, false, classLoader).also {
+            Log.i(TAG, "History: enum ${it.name} via fallback")
+        }
+    }.getOrNull()
+}
+
+private fun findMapperClass(
+    bridge: DexKitBridge?,
+    classLoader: ClassLoader,
+    dtoName: String,
+    fallback: String
+): Class<*>? {
+    val dtoClass = runCatching { Class.forName(dtoName, false, classLoader) }.getOrNull()
+    if (bridge != null && bridge.isValid && dtoClass != null) {
+        runCatching {
+            val methods = bridge.findMethod {
+                matcher { paramTypes = listOf(dtoName) }
+            }
+            for (method in methods) {
+                if (method.returnTypeName == "void" || method.returnTypeName == "V") continue
+                val cls = method.getClassInstance(classLoader) ?: continue
+                if (cls.declaredMethods.any {
+                        it.name == "a" && it.parameterCount == 1 &&
+                            it.parameterTypes[0] == dtoClass
+                    }
+                ) {
+                    Log.i(TAG, "History: mapper=${cls.name} via DexKit ($dtoName)")
+                    return cls
+                }
+            }
+        }.onFailure { Log.w(TAG, "History: DexKit mapper $dtoName failed: ${it.message}") }
+    }
+    return runCatching {
+        Class.forName(fallback, false, classLoader).also {
+            Log.i(TAG, "History: mapper ${it.name} via fallback")
+        }
+    }.getOrNull()
+}
+
+private fun createGson(graph: Any?, classLoader: ClassLoader): Any? {
+    if (graph != null) {
+        firstProviderValue(graph, "H", "i2", "O0")?.let { return it }
+    }
+    return runCatching {
+        val builderClass = Class.forName("com.google.gson.GsonBuilder", false, classLoader)
+        val builder = builderClass.getConstructor().newInstance()
+        builderClass
+            .getMethod("setDateFormat", String::class.java)
+            .invoke(builder, "yyyy-MM-dd'T'HH:mm:ss")
+        builderClass.getMethod("create").invoke(builder)
+    }.getOrNull()
+}
+
+private fun instantiate(cls: Class<*>): Any? = instantiate(cls, 0)
+
+private fun instantiate(cls: Class<*>, depth: Int): Any? {
+    if (depth > 4) return null
+    runCatching {
+        val ctor = cls.getDeclaredConstructor().apply { isAccessible = true }
+        return ctor.newInstance()
+    }
+    runCatching {
+        val ctor = cls.getDeclaredConstructor(java.lang.Byte.TYPE).apply { isAccessible = true }
+        return ctor.newInstance(0.toByte())
+    }
+    val ctor = cls.declaredConstructors.firstOrNull { candidate ->
+        candidate.parameterCount in 1..4 &&
+            candidate.parameterTypes.all {
+                it.isPrimitive || it == String::class.java ||
+                    (!it.isInterface && !java.lang.reflect.Modifier.isAbstract(it.modifiers))
+            }
+    } ?: return null
+    val args = ctor.parameterTypes.map { type ->
+        when {
+            type == java.lang.Byte.TYPE -> 0.toByte()
+            type == java.lang.Integer.TYPE -> 0
+            type == java.lang.Boolean.TYPE -> false
+            type == String::class.java -> ""
+            else -> instantiate(type, depth + 1)
+        }
+    }
+    if (args.any { it == null }) return null
+    ctor.isAccessible = true
+    return ctor.newInstance(*args.toTypedArray())
+}
 
 private fun createRecyclerView(activity: Activity, classLoader: ClassLoader): View? {
     return runCatching {
@@ -147,11 +296,14 @@ private fun createRecyclerView(activity: Activity, classLoader: ClassLoader): Vi
         .getOrNull()
 }
 
-private fun createNativeAdapter(activity: Activity, classLoader: ClassLoader): Any? {
+private fun createNativeAdapter(
+    activity: Activity,
+    classLoader: ClassLoader,
+    bridge: DexKitBridge?
+): Any? {
     return runCatching {
-        val adapterClass = Class.forName("defpackage.i74", false, classLoader)
-        val lifecycleClass = Class.forName("defpackage.l15", false, classLoader)
-        val kgClass = Class.forName("defpackage.kg", false, classLoader)
+        val adapterClass = findHistoryAdapterClass(bridge, classLoader)
+            ?: error("History adapter not found")
         val screenClass = Class.forName(
             "jp.pxv.android.domain.commonentity.BrowsingHistoryScreen",
             false,
@@ -160,15 +312,21 @@ private fun createNativeAdapter(activity: Activity, classLoader: ClassLoader): A
         val lifecycle = activity.javaClass
             .getMethod("getLifecycle")
             .invoke(activity)
+        val kgClass = findEnumClass(
+            bridge,
+            classLoader,
+            "BrowsingHistoryIllustManga",
+            "BROWSING_HISTORY_ILLUST_MANGA",
+            "defpackage.kg"
+        ) ?: error("kg enum not found")
         val kg = enumValue(kgClass, "BROWSING_HISTORY_ILLUST_MANGA")
-        adapterClass
-            .getConstructor(
-                Context::class.java,
-                lifecycleClass,
-                kgClass,
-                screenClass
-            )
-            .newInstance(activity, lifecycle, kg, null)
+        val constructor = adapterClass.constructors.firstOrNull {
+            it.parameterCount == 4 &&
+                it.parameterTypes[2].isEnum &&
+                it.parameterTypes[3].name == screenClass.name
+        } ?: error("History adapter constructor not found")
+        constructor.isAccessible = true
+        constructor.newInstance(activity, lifecycle, kg, null)
     }.onFailure { Log.e(TAG, "History: native i74 adapter unavailable", it) }
         .getOrNull()
 }
@@ -193,27 +351,32 @@ private fun enumValue(enumClass: Class<*>, name: String): Any {
 private fun buildNativeModels(
     activity: Activity,
     classLoader: ClassLoader,
+    bridge: DexKitBridge?,
     entries: List<LocalHistoryEntry>
 ): NativeHistoryModels? {
     if (entries.isEmpty()) return NativeHistoryModels(emptyList(), emptyList())
 
     return runCatching {
-        val graph = hiltGraph(activity) ?: error("Hilt graph unavailable")
-        val gson = firstProviderValue(graph, "H", "i2", "O0")
-            ?: error("Gson unavailable")
-        val illustMapper = providerValue(graph, "Q2") ?: error("Illust mapper unavailable")
-        val novelMapper = providerValue(graph, "S2") ?: error("Novel mapper unavailable")
-
-        val illustDtoClass = Class.forName(
-            "jp.pxv.android.data.common.remote.dto.PixivIllustApiModel",
-            false,
-            classLoader
-        )
-        val novelDtoClass = Class.forName(
-            "jp.pxv.android.data.common.remote.dto.PixivNovelApiModel",
-            false,
-            classLoader
-        )
+        val graph = runCatching { hiltGraph(activity) }.getOrNull()
+        val gson = createGson(graph, classLoader) ?: error("Gson unavailable")
+        val illustDtoName = "jp.pxv.android.data.common.remote.dto.PixivIllustApiModel"
+        val novelDtoName = "jp.pxv.android.data.common.remote.dto.PixivNovelApiModel"
+        val illustDtoClass = Class.forName(illustDtoName, false, classLoader)
+        val novelDtoClass = Class.forName(novelDtoName, false, classLoader)
+        val illustMapper = findMapperClass(
+            bridge,
+            classLoader,
+            illustDtoName,
+            "defpackage.he7"
+        )?.let { instantiate(it) ?: graph?.let { g -> providerValue(g, "Q2") } }
+            ?: error("Illust mapper unavailable")
+        val novelMapper = findMapperClass(
+            bridge,
+            classLoader,
+            novelDtoName,
+            "defpackage.lg7"
+        )?.let { instantiate(it) ?: graph?.let { g -> providerValue(g, "S2") } }
+            ?: error("Novel mapper unavailable")
         val fromJson = gson.javaClass.getMethod(
             "fromJson",
             String::class.java,
@@ -281,21 +444,18 @@ private fun providerValue(graph: Any, fieldName: String): Any? {
     return getter.invoke(provider)
 }
 
-private fun setIllustFeedContext(adapter: Any, classLoader: ClassLoader) {
-    val kgClass = Class.forName("defpackage.kg", false, classLoader)
-    val lgClass = Class.forName("defpackage.lg", false, classLoader)
-    val n83Class = Class.forName("defpackage.n83", false, classLoader)
-    val kg = enumValue(kgClass, "BROWSING_HISTORY_ILLUST_MANGA")
-    val via = enumValue(lgClass, "ILLUST")
-    val context = n83Class
-        .getConstructor(kgClass, lgClass)
-        .newInstance(kg, via)
-    val field = adapter.javaClass.getDeclaredField("v").apply { isAccessible = true }
-    field.set(adapter, context)
-}
-
-private fun setNovelFeedContext(adapter: Any, classLoader: ClassLoader) {
-    val ufClass = Class.forName("defpackage.uf", false, classLoader)
+private fun setNovelFeedContext(
+    adapter: Any,
+    classLoader: ClassLoader,
+    bridge: DexKitBridge?
+) {
+    val ufClass = findEnumClass(
+        bridge,
+        classLoader,
+        "browsing_history",
+        "BROWSING_HISTORY",
+        "defpackage.uf"
+    ) ?: error("uf enum not found")
     val uf = enumValue(ufClass, "BROWSING_HISTORY")
     val field = adapter.javaClass.getDeclaredField("v").apply { isAccessible = true }
     field.set(adapter, uf)

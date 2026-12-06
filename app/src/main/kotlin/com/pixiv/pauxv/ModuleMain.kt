@@ -133,7 +133,7 @@ class ModuleMain : XposedModule() {
         // Unlock the original browsing history entry for non-Premium accounts.
         installHistoryUnlock(cl, bridge)
         // Add the local-history tab to Pixiv's browsing history screen.
-        installHistoryPage(cl)
+        installHistoryPage(cl, bridge)
 
         // PID search — direct class name first, DexKit fallback if it changes.
         installPidSegment(cl, bridge)
@@ -2771,7 +2771,7 @@ class ModuleMain : XposedModule() {
     // Browsing history — local tab inside Pixiv's history Activity
     // ================================================================
 
-    private fun installHistoryPage(classLoader: ClassLoader) {
+    private fun installHistoryPage(classLoader: ClassLoader, bridge: DexKitBridge?) {
         try {
             val cls = classLoader.loadClass(HISTORY_ACTIVITY)
             val onCreate = cls.getDeclaredMethod("onCreate", android.os.Bundle::class.java)
@@ -2779,7 +2779,7 @@ class ModuleMain : XposedModule() {
                 val result = chain.proceed()
                 val activity = chain.thisObject as? Activity
                 if (activity != null) {
-                    runCatching { setupHistoryPage(activity) }
+                    runCatching { setupHistoryPage(activity, bridge) }
                         .onFailure { Log.e(TAG, "History: page setup failed", it) }
                 }
                 result
@@ -2790,7 +2790,7 @@ class ModuleMain : XposedModule() {
         }
     }
 
-    private fun setupHistoryPage(activity: Activity) {
+    private fun setupHistoryPage(activity: Activity, bridge: DexKitBridge?) {
         val appBarId = idOf(activity, "app_bar")
         val segmentedId = idOf(activity, "segmented_layout")
         val containerId = idOf(activity, "segment_fragment_container")
@@ -2817,6 +2817,7 @@ class ModuleMain : XposedModule() {
         val localPage = NativeHistoryPage(
             activity = activity,
             classLoader = activity.classLoader,
+            bridge = bridge,
             emptyText = str(
                 activity,
                 R.string.history_local_empty,
