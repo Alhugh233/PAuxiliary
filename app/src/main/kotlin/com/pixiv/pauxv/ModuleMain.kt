@@ -2850,13 +2850,13 @@ class ModuleMain : XposedModule() {
         // The history fragments are usually committed after onCreate returns.
         // Keep the local page above them when they are added later.
         container.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
-            override fun onChildViewAdded(parent: ViewGroup, child: View) {
+            override fun onChildViewAdded(parent: View, child: View) {
                 if (child !== localView && localView.visibility == View.VISIBLE) {
                     localView.bringToFront()
                 }
             }
 
-            override fun onChildViewRemoved(parent: ViewGroup, child: View) = Unit
+            override fun onChildViewRemoved(parent: View, child: View) = Unit
         })
         applyHistoryMode(localView, segmented, startLocal)
         Log.i(TAG, "History: local tab installed (local=$startLocal)")
