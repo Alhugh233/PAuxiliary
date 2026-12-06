@@ -94,7 +94,8 @@ internal object HistoryMmkv {
         createdAt: Long
     ) {
         if (workId <= 0L || contentType.isBlank()) return
-        val store = prepare(context, moduleApk) ?: return
+        val ctx = context ?: return
+        val store = prepare(ctx, moduleApk) ?: return
         val entry = LocalHistoryEntry(
             workId = workId,
             userId = userId,
@@ -109,7 +110,7 @@ internal object HistoryMmkv {
         entries.add(0, entry)
         writeEntries(store, entries.take(MAX_ENTRIES))
         Log.i(TAG, "History: MMKV record ${entry.contentType}:${entry.workId}")
-        CloudSyncScheduler.requestChangeSync(context, moduleApk)
+        CloudSyncScheduler.requestChangeSync(ctx, moduleApk)
     }
 
     /**
