@@ -40,6 +40,8 @@
     <string name="settings_section_always_on">始终开启</string>
     <string name="history_tab_pixiv">Pixiv 官方</string>
     <string name="history_tab_local">本地</string>
+    <string name="history_local_title">本地记录</string>
+    <string name="history_local_hint">仅保存在本机</string>
     <string name="history_local_records">%1$d 条记录</string>
     <string name="history_local_refresh">刷新</string>
     <string name="history_local_empty">还没有本地浏览记录</string>

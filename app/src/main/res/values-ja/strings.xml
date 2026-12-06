@@ -40,6 +40,8 @@
     <string name="settings_section_always_on">常時有効</string>
     <string name="history_tab_pixiv">Pixiv</string>
     <string name="history_tab_local">ローカル</string>
+    <string name="history_local_title">ローカル履歴</string>
+    <string name="history_local_hint">この端末に保存</string>
     <string name="history_local_records">%1$d 件</string>
     <string name="history_local_refresh">更新</string>
     <string name="history_local_empty">ローカル閲覧履歴はまだありません</string>

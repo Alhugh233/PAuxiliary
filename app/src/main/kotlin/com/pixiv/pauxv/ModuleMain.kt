@@ -2837,7 +2837,7 @@ class ModuleMain : XposedModule() {
             index,
             ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(activity, 64)
+                dp(activity, 72)
             )
         )
         container.addView(

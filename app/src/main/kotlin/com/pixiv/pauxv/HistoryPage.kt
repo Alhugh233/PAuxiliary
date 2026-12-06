@@ -9,6 +9,7 @@ import android.util.Log
 import android.view.ViewTreeObserver
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,17 +25,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -56,9 +59,14 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
@@ -93,6 +101,78 @@ internal data class HistoryWorkDetail(
     val kind: String,
     val isR18: Boolean
 )
+
+/**
+ * Slightly larger and heavier than the baseline M3 scale, as recommended by
+ * Material 3 Expressive. Only the styles used by this screen are overridden.
+ */
+private val HistoryTypography = Typography(
+    headlineSmall = TextStyle(
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.sp
+    ),
+    titleLarge = TextStyle(
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        fontWeight = FontWeight.Bold
+    ),
+    titleMedium = TextStyle(
+        fontSize = 17.sp,
+        lineHeight = 24.sp,
+        fontWeight = FontWeight.SemiBold
+    ),
+    titleSmall = TextStyle(
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.SemiBold
+    ),
+    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
+    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
+    labelLarge = TextStyle(
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Medium
+    ),
+    labelMedium = TextStyle(
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium
+    ),
+    labelSmall = TextStyle(
+        fontSize = 11.sp,
+        lineHeight = 15.sp,
+        fontWeight = FontWeight.Medium
+    )
+)
+
+private val HistoryLightColors = SettingsLightColors.copy(
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF4F2FA),
+    surfaceContainer = Color(0xFFEEECF4),
+    surfaceContainerHigh = Color(0xFFE8E6EE),
+    surfaceContainerHighest = Color(0xFFE2E0E9)
+)
+
+private val HistoryDarkColors = SettingsDarkColors.copy(
+    surfaceContainerLowest = Color(0xFF0C0D12),
+    surfaceContainerLow = Color(0xFF191A20),
+    surfaceContainer = Color(0xFF1D1E24),
+    surfaceContainerHigh = Color(0xFF27282F),
+    surfaceContainerHighest = Color(0xFF32333A)
+)
+
+@Composable
+private fun HistoryTheme(content: @Composable () -> Unit) {
+    MaterialExpressiveTheme(
+        colorScheme = if (isSystemInDarkTheme()) HistoryDarkColors else HistoryLightColors,
+        motionScheme = MotionScheme.expressive(),
+        typography = HistoryTypography,
+        shapes = SettingsShapes,
+        content = content
+    )
+}
 
 internal object LocalHistoryStore {
     private const val TAG = "PAuxiliary"
@@ -248,7 +328,7 @@ internal fun createHistoryModeBar(
                 LocalContext provides moduleContext,
                 LocalResources provides moduleResources
             ) {
-                ModuleSettingsTheme {
+                HistoryTheme {
                     HistoryModeBar(initialLocal = initialLocal, onSelect = onSelect)
                 }
             }
@@ -274,7 +354,7 @@ internal fun createLocalHistoryView(
                 LocalContext provides moduleContext,
                 LocalResources provides moduleResources
             ) {
-                ModuleSettingsTheme {
+                HistoryTheme {
                     LocalHistoryScreen(
                         context = moduleContext.applicationContext,
                         onOpen = onOpen
@@ -297,38 +377,55 @@ internal fun tagHistoryComposeOwner(activity: Activity, owner: SettingsComposeOw
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun HistoryModeBar(initialLocal: Boolean, onSelect: (Boolean) -> Unit) {
     var local by remember { mutableStateOf(initialLocal) }
     Surface(color = MaterialTheme.colorScheme.surface) {
-        SingleChoiceSegmentedButtonRow(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
         ) {
-            SegmentedButton(
-                selected = !local,
-                onClick = {
-                    if (local) {
+            ToggleButton(
+                checked = !local,
+                onCheckedChange = {
+                    if (it && local) {
                         local = false
                         onSelect(false)
                     }
                 },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                label = { Text(stringResource(R.string.history_tab_pixiv)) }
-            )
-            SegmentedButton(
-                selected = local,
-                onClick = {
-                    if (!local) {
+                shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { role = Role.RadioButton }
+            ) {
+                Text(
+                    text = stringResource(R.string.history_tab_pixiv),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (local) FontWeight.Medium else FontWeight.Bold
+                )
+            }
+            ToggleButton(
+                checked = local,
+                onCheckedChange = {
+                    if (it && !local) {
                         local = true
                         onSelect(true)
                     }
                 },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                label = { Text(stringResource(R.string.history_tab_local)) }
-            )
+                shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { role = Role.RadioButton }
+            ) {
+                Text(
+                    text = stringResource(R.string.history_tab_local),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (local) FontWeight.Bold else FontWeight.Medium
+                )
+            }
         }
     }
 }
@@ -355,7 +452,6 @@ private fun LocalHistoryScreen(
     }
 
     LaunchedEffect(generation) {
-        entries = null
         failed = false
         runCatching { withContext(Dispatchers.IO) { LocalHistoryStore.load(context) } }
             .onSuccess { entries = it }
@@ -368,7 +464,9 @@ private fun LocalHistoryScreen(
             failed -> LocalHistoryMessage(
                 title = stringResource(R.string.history_local_load_failed),
                 action = stringResource(R.string.history_local_retry),
-                onAction = { generation++ }
+                onAction = { generation++ },
+                badge = "!",
+                isError = true
             )
 
             list == null -> LocalHistoryLoading()
@@ -387,15 +485,16 @@ private fun LocalHistoryScreen(
                 )
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(list, key = { it.key }) { entry ->
                         LocalHistoryRow(
                             context = context,
                             entry = entry,
                             retryToken = generation,
-                            onOpen = onOpen
+                            onOpen = onOpen,
+                            modifier = Modifier.animateItem()
                         )
                     }
                 }
@@ -409,27 +508,44 @@ private fun LocalHistoryHeader(count: Int, onRefresh: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+            .padding(start = 20.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = stringResource(R.string.history_local_records, count),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
-        TextButton(onClick = onRefresh) {
-            Text(stringResource(R.string.history_local_refresh))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.history_local_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = stringResource(R.string.history_local_records, count) + " · " +
+                    stringResource(R.string.history_local_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        FilledTonalButton(
+            onClick = onRefresh,
+            shape = MaterialTheme.shapes.extraLarge,
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.history_local_refresh),
+                style = MaterialTheme.typography.labelLarge
+            )
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LocalHistoryLoading() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator()
-            Spacer(Modifier.height(12.dp))
+            ContainedLoadingIndicator()
+            Spacer(Modifier.height(16.dp))
             Text(
                 text = stringResource(R.string.history_local_loading),
                 style = MaterialTheme.typography.bodyMedium,
@@ -444,41 +560,80 @@ private fun LocalHistoryMessage(
     title: String,
     body: String? = null,
     action: String? = null,
-    onAction: (() -> Unit)? = null
+    onAction: (() -> Unit)? = null,
+    badge: String = "0",
+    isError: Boolean = false
 ) {
+    val badgeContainer = if (isError) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val badgeContent = if (isError) {
+        MaterialTheme.colorScheme.onErrorContainer
+    } else {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             modifier = Modifier.padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Surface(
+                modifier = Modifier.size(104.dp),
+                shape = RoundedCornerShape(36.dp),
+                color = badgeContainer
+            ) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.displayMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = badgeContent
+                    )
+                }
+            }
+            Spacer(Modifier.height(24.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
             )
             if (body != null) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = body,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
                 )
             }
             if (action != null && onAction != null) {
-                Spacer(Modifier.height(12.dp))
-                TextButton(onClick = onAction) { Text(action) }
+                Spacer(Modifier.height(20.dp))
+                FilledTonalButton(
+                    onClick = onAction,
+                    shape = MaterialTheme.shapes.extraLarge,
+                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = action,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LocalHistoryRow(
     context: Context,
     entry: LocalHistoryEntry,
     retryToken: Int,
-    onOpen: (LocalHistoryEntry) -> Unit
+    onOpen: (LocalHistoryEntry) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var detail by remember(entry.key, retryToken) {
         mutableStateOf(LocalHistoryDetails.peek(entry))
@@ -491,7 +646,7 @@ private fun LocalHistoryRow(
         }
         val url = detail?.thumbnailUrl
         if (bitmap == null && !url.isNullOrBlank()) {
-            bitmap = PidImageLoader.load(url, 220)
+            bitmap = PidImageLoader.load(url, 240)
         }
     }
 
@@ -509,20 +664,21 @@ private fun LocalHistoryRow(
 
     Card(
         onClick = { onOpen(entry) },
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-        )
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .size(84.dp)
+                    .clip(RoundedCornerShape(20.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
@@ -544,10 +700,10 @@ private fun LocalHistoryRow(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .padding(4.dp)
-                            .clip(RoundedCornerShape(5.dp))
+                            .padding(5.dp)
+                            .clip(RoundedCornerShape(6.dp))
                             .background(MaterialTheme.colorScheme.error)
-                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                            .padding(horizontal = 5.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.history_r18),
@@ -557,31 +713,52 @@ private fun LocalHistoryRow(
                     }
                 }
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HistoryTypePill(typeLabel)
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = time,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = author,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = "$typeLabel · $time",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
+    }
+}
+
+@Composable
+private fun HistoryTypePill(text: String) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(9.dp))
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSecondaryContainer
+        )
     }
 }
 
