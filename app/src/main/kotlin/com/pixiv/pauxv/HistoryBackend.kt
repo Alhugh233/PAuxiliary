@@ -382,18 +382,11 @@ private fun createGson(graph: Any?, classLoader: ClassLoader): Any? {
         directGson(graph, classLoader)?.let { return it }
     }
     return runCatching {
+        // FieldNamingPolicy is obfuscated in some Pixiv builds, and the DTOs
+        // already carry @SerializedName annotations, so only the date format
+        // needs configuring here.
         val builderClass = Class.forName("com.google.gson.GsonBuilder", false, classLoader)
         val builder = builderClass.getConstructor().newInstance()
-        val namingClass = Class.forName(
-            "com.google.gson.FieldNamingPolicy",
-            false,
-            classLoader
-        )
-        val naming = namingClass.enumConstants
-            ?.firstOrNull { (it as? Enum<*>)?.name == "LOWER_CASE_WITH_UNDERSCORES" }
-        if (naming != null) {
-            builderClass.getMethod("setFieldNamingPolicy", namingClass).invoke(builder, naming)
-        }
         builderClass.getMethod("setDateFormat", String::class.java)
             .invoke(builder, "yyyy-MM-dd'T'HH:mm:ss")
         builderClass.getMethod("create").invoke(builder)
@@ -501,7 +494,10 @@ private fun buildNativeModels(
                     activity,
                     entry.contentType,
                     entry.workId
-                ) ?: return@Callable null
+                ) ?: run {
+                    Log.w(TAG, "History: detail empty ${entry.contentType}:${entry.workId}")
+                    return@Callable null
+                }
                 val novel = entry.contentType == "novel"
                 val dtoClass = if (novel) novelDtoClass else illustDtoClass
                 val dto = fromJson.invoke(gson, json.toString(), dtoClass)
@@ -513,8 +509,16 @@ private fun buildNativeModels(
                 novel to model
             })
         }
-        val results = futures.mapNotNull {
-            runCatching { it.get(20, TimeUnit.SECONDS) }.getOrNull()
+        val results = futures.mapNotNull { future ->
+            runCatching { future.get(20, TimeUnit.SECONDS) }
+                .onFailure {
+                    Log.w(
+                        TAG,
+                        "History: local entry mapping failed: " +
+                            (it.cause?.message ?: it.message)
+                    )
+                }
+                .getOrNull()
         }
         executor.shutdownNow()
 
