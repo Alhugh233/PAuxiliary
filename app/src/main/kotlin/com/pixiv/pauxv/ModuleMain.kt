@@ -2814,20 +2814,26 @@ class ModuleMain : XposedModule() {
         tagHistoryComposeOwner(activity, owner)
         val startLocal = !isPremiumAccount()
 
-        val localView = createLocalHistoryView(
+        val localPage = NativeHistoryPage(
             activity = activity,
-            owner = owner,
-            hostContext = activity,
-            moduleResources = resources,
-            onOpen = { entry -> openLocalHistoryEntry(activity, entry) }
+            classLoader = activity.classLoader,
+            emptyText = str(
+                activity,
+                R.string.history_local_empty,
+                "No local browsing history"
+            )
         )
+        val localView = localPage.view
         val modeBar = createHistoryModeBar(
             activity = activity,
             owner = owner,
             hostContext = activity,
             moduleResources = resources,
             initialLocal = startLocal,
-            onSelect = { local -> applyHistoryMode(localView, segmented, local) }
+            onSelect = { local ->
+                if (local) localPage.load()
+                applyHistoryMode(localView, segmented, local)
+            }
         )
 
         val index = segmented?.let { appBar.indexOfChild(it) }
@@ -2859,6 +2865,7 @@ class ModuleMain : XposedModule() {
             override fun onChildViewRemoved(parent: View, child: View) = Unit
         })
         applyHistoryMode(localView, segmented, startLocal)
+        if (startLocal) localPage.load()
         Log.i(TAG, "History: local tab installed (local=$startLocal)")
     }
 
@@ -2868,18 +2875,6 @@ class ModuleMain : XposedModule() {
         if (local) localView.bringToFront()
     }
 
-    private fun openLocalHistoryEntry(activity: Activity, entry: LocalHistoryEntry) {
-        when (entry.contentType) {
-            "novel" -> openPid(activity, entry.workId, NOVEL_ACTIVITY, "NOVEL_ID")
-            "user" -> openPid(
-                activity,
-                entry.userId.takeIf { it > 0L } ?: entry.workId,
-                USER_ACTIVITY,
-                "USER_ID"
-            )
-            else -> openPid(activity, entry.workId, ILLUST_ACTIVITY, "ILLUST_ID")
-        }
-    }
 
     // ================================================================
     // Display Setting — add an item to Pixiv's NavigationView sidebar

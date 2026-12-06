@@ -106,6 +106,33 @@ internal object PidSearchClient {
         }
     }
 
+    /**
+     * Raw detail object used by the native browsing-history adapter. The
+     * native adapter consumes Pixiv's own DTO -> domain mappers, so the module
+     * only has to provide the API detail payload.
+     */
+    fun historyDetailRaw(
+        context: Context,
+        contentType: String,
+        workId: Long
+    ): JSONObject? {
+        val headers = requestHeaders(context) ?: return null
+        return try {
+            if (contentType == "novel") {
+                getJson(headers, "/v2/novel/detail?novel_id=$workId")
+                    ?.optJSONObject("novel")
+            } else {
+                getJson(
+                    headers,
+                    "/v1/illust/detail?filter=for_android&illust_id=$workId"
+                )?.optJSONObject("illust")
+            }
+        } catch (e: Throwable) {
+            android.util.Log.w("PAuxiliary", "History detail failed: ${e.message}")
+            null
+        }
+    }
+
     private fun requestHeaders(context: Context): Map<String, String>? {
         val token = accessToken(context) ?: return null
         val appVersion = runCatching {

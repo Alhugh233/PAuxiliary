@@ -1,0 +1,290 @@
+package com.pixiv.pauxv
+
+import android.app.Activity
+import android.content.Context
+import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import java.lang.reflect.Method
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/**
+ * Native browsing-history page.
+ *
+ * Pixiv's own i74 adapter only accepts its internal ce7/hg7 models. We keep
+ * the exact native item views and adapter, fetch the metadata for local IDs,
+ * and let Pixiv's own DTO -> domain mappers build those models.
+ */
+internal class NativeHistoryPage(
+    private val activity: Activity,
+    private val classLoader: ClassLoader,
+    private val emptyText: String
+) {
+    val view: View
+    private val recycler: View?
+    private val progress = ProgressBar(activity).apply { isIndeterminate = true }
+    private val empty = TextView(activity).apply {
+        text = emptyText
+        gravity = Gravity.CENTER
+        visibility = View.GONE
+    }
+    private val adapter: Any?
+    private var started = false
+
+    init {
+        val root = FrameLayout(activity)
+        recycler = createRecyclerView(activity, classLoader)
+        if (recycler != null) {
+            root.addView(
+                recycler,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+        root.addView(
+            progress,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        )
+        root.addView(
+            empty,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        )
+        adapter = createNativeAdapter(activity, classLoader)
+        if (recycler != null && adapter != null) {
+            setAdapter(recycler, classLoader, adapter)
+        }
+        view = root
+    }
+
+    fun load() {
+        if (started) return
+        started = true
+        Thread {
+            val entries = runCatching {
+                LocalHistoryStore.load(activity).take(120)
+            }.getOrDefault(emptyList())
+            val models = buildNativeModels(activity, classLoader, entries)
+            activity.runOnUiThread {
+                if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                if (adapter != null && models != null) {
+                    runCatching {
+                        setIllustFeedContext(adapter, classLoader)
+                        addIllusts(adapter, models.illusts)
+                    }.onFailure { Log.e(TAG, "History: native illust feed failed", it) }
+                    runCatching {
+                        setNovelFeedContext(adapter, classLoader)
+                        addNovels(adapter, models.novels)
+                    }.onFailure { Log.e(TAG, "History: native novel feed failed", it) }
+                }
+                progress.visibility = View.GONE
+                if (models == null || (models.illusts.isEmpty() && models.novels.isEmpty())) {
+                    empty.visibility = View.VISIBLE
+                }
+            }
+        }.start()
+    }
+}
+
+
+private const val TAG = "PAuxiliary"
+
+private data class NativeHistoryModels(
+    val illusts: List<Any>,
+    val novels: List<Any>
+)
+
+private fun createRecyclerView(activity: Activity, classLoader: ClassLoader): View? {
+    return runCatching {
+        val recyclerClass = Class.forName(
+            "androidx.recyclerview.widget.RecyclerView",
+            false,
+            classLoader
+        )
+        val recycler = recyclerClass
+            .getConstructor(Context::class.java)
+            .newInstance(activity) as View
+        val layoutManagerClass = Class.forName(
+            "androidx.recyclerview.widget.LinearLayoutManager",
+            false,
+            classLoader
+        )
+        val layoutManager = layoutManagerClass
+            .getConstructor(Context::class.java)
+            .newInstance(activity)
+        val recyclerLayoutManagerClass = Class.forName(
+            "androidx.recyclerview.widget.RecyclerView\$LayoutManager",
+            false,
+            classLoader
+        )
+        recyclerClass
+            .getMethod("setLayoutManager", recyclerLayoutManagerClass)
+            .invoke(recycler, layoutManager)
+        recycler
+    }.onFailure { Log.e(TAG, "History: native RecyclerView unavailable", it) }
+        .getOrNull()
+}
+
+private fun createNativeAdapter(activity: Activity, classLoader: ClassLoader): Any? {
+    return runCatching {
+        val adapterClass = Class.forName("defpackage.i74", false, classLoader)
+        val lifecycleClass = Class.forName("defpackage.l15", false, classLoader)
+        val kgClass = Class.forName("defpackage.kg", false, classLoader)
+        val screenClass = Class.forName(
+            "jp.pxv.android.domain.commonentity.BrowsingHistoryScreen",
+            false,
+            classLoader
+        )
+        val lifecycle = activity.javaClass
+            .getMethod("getLifecycle")
+            .invoke(activity)
+        val kg = enumValue(kgClass, "BROWSING_HISTORY_ILLUST_MANGA")
+        adapterClass
+            .getConstructor(
+                Context::class.java,
+                lifecycleClass,
+                kgClass,
+                screenClass
+            )
+            .newInstance(activity, lifecycle, kg, null)
+    }.onFailure { Log.e(TAG, "History: native i74 adapter unavailable", it) }
+        .getOrNull()
+}
+
+private fun setAdapter(recyclerView: View, classLoader: ClassLoader, adapter: Any) {
+    val adapterClass = Class.forName(
+        "androidx.recyclerview.widget.RecyclerView\$Adapter",
+        false,
+        classLoader
+    )
+    recyclerView.javaClass
+        .getMethod("setAdapter", adapterClass)
+        .invoke(recyclerView, adapter)
+}
+
+private fun enumValue(enumClass: Class<*>, name: String): Any {
+    return enumClass.enumConstants
+        ?.firstOrNull { (it as? Enum<*>)?.name == name }
+        ?: error("Missing enum $name in ${enumClass.name}")
+}
+
+private fun buildNativeModels(
+    activity: Activity,
+    classLoader: ClassLoader,
+    entries: List<LocalHistoryEntry>
+): NativeHistoryModels? {
+    if (entries.isEmpty()) return NativeHistoryModels(emptyList(), emptyList())
+
+    return runCatching {
+        val graph = hiltGraph(activity) ?: error("Hilt graph unavailable")
+        val gson = providerValue(graph, "i2") ?: error("Gson unavailable")
+        val illustMapper = providerValue(graph, "Q2") ?: error("Illust mapper unavailable")
+        val novelMapper = providerValue(graph, "S2") ?: error("Novel mapper unavailable")
+
+        val illustDtoClass = Class.forName(
+            "jp.pxv.android.data.common.remote.dto.PixivIllustApiModel",
+            false,
+            classLoader
+        )
+        val novelDtoClass = Class.forName(
+            "jp.pxv.android.data.common.remote.dto.PixivNovelApiModel",
+            false,
+            classLoader
+        )
+        val fromJson = gson.javaClass.getMethod(
+            "fromJson",
+            String::class.java,
+            Class::class.java
+        )
+        val illustMethod = illustMapper.javaClass.getMethod("a", illustDtoClass)
+        val novelMethod = novelMapper.javaClass.getMethod("a", novelDtoClass)
+
+        val executor = Executors.newFixedThreadPool(4)
+        val futures = entries.map { entry ->
+            executor.submit(Callable<Pair<Boolean, Any>?> {
+                val json = PidSearchClient.historyDetailRaw(
+                    activity,
+                    entry.contentType,
+                    entry.workId
+                ) ?: return@Callable null
+                val novel = entry.contentType == "novel"
+                val dtoClass = if (novel) novelDtoClass else illustDtoClass
+                val dto = fromJson.invoke(gson, json.toString(), dtoClass)
+                    ?: return@Callable null
+                val mapper = if (novel) novelMapper else illustMapper
+                val method = if (novel) novelMethod else illustMethod
+                val model = method.invoke(mapper, dto) ?: return@Callable null
+                novel to model
+            })
+        }
+        val results = futures.mapNotNull {
+            runCatching { it.get(30, TimeUnit.SECONDS) }.getOrNull()
+        }
+        executor.shutdownNow()
+
+        NativeHistoryModels(
+            illusts = results.filter { !it.first }.map { it.second },
+            novels = results.filter { it.first }.map { it.second }
+        )
+    }.onFailure { Log.e(TAG, "History: native model build failed", it) }
+        .getOrNull()
+}
+
+private fun hiltGraph(activity: Activity): Any? {
+    val component = activity.javaClass.getMethod("e").invoke(activity)
+        ?: return null
+    val field = component.javaClass.getDeclaredField("a").apply { isAccessible = true }
+    return field.get(component)
+}
+
+private fun providerValue(graph: Any, fieldName: String): Any? {
+    val field = graph.javaClass.getDeclaredField(fieldName).apply { isAccessible = true }
+    val provider = field.get(graph) ?: return null
+    val getter: Method = provider.javaClass.getMethod("get")
+    return getter.invoke(provider)
+}
+
+private fun setIllustFeedContext(adapter: Any, classLoader: ClassLoader) {
+    val kgClass = Class.forName("defpackage.kg", false, classLoader)
+    val lgClass = Class.forName("defpackage.lg", false, classLoader)
+    val n83Class = Class.forName("defpackage.n83", false, classLoader)
+    val kg = enumValue(kgClass, "BROWSING_HISTORY_ILLUST_MANGA")
+    val via = enumValue(lgClass, "ILLUST")
+    val context = n83Class
+        .getConstructor(kgClass, lgClass)
+        .newInstance(kg, via)
+    val field = adapter.javaClass.getDeclaredField("v").apply { isAccessible = true }
+    field.set(adapter, context)
+}
+
+private fun setNovelFeedContext(adapter: Any, classLoader: ClassLoader) {
+    val ufClass = Class.forName("defpackage.uf", false, classLoader)
+    val uf = enumValue(ufClass, "BROWSING_HISTORY")
+    val field = adapter.javaClass.getDeclaredField("v").apply { isAccessible = true }
+    field.set(adapter, uf)
+}
+
+private fun addIllusts(adapter: Any, models: List<Any>) {
+    if (models.isEmpty()) return
+    adapter.javaClass.getMethod("a", List::class.java).invoke(adapter, models)
+}
+
+private fun addNovels(adapter: Any, models: List<Any>) {
+    if (models.isEmpty()) return
+    adapter.javaClass.getMethod("e", List::class.java).invoke(adapter, models)
+}
