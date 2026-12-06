@@ -10,7 +10,6 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -35,18 +33,12 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -57,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -66,14 +57,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -86,93 +74,6 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import java.util.Locale
-
-private val PidLightColors = lightColorScheme(
-    primary = Color(0xFF00639B),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFC9E6FF),
-    onPrimaryContainer = Color(0xFF001D33),
-    secondaryContainer = Color(0xFFDDE1F9),
-    onSecondaryContainer = Color(0xFF161B2C),
-    surface = Color(0xFFFBF8FF),
-    onSurface = Color(0xFF1B1B21),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF4F2FA),
-    surfaceContainer = Color(0xFFEEECF4),
-    surfaceContainerHigh = Color(0xFFE8E6EE),
-    surfaceContainerHighest = Color(0xFFE2E0E9),
-    surfaceVariant = Color(0xFFE1E2EC),
-    onSurfaceVariant = Color(0xFF45464F),
-    outline = Color(0xFF757780)
-)
-
-private val PidDarkColors = darkColorScheme(
-    primary = Color(0xFF96CCFF),
-    onPrimary = Color(0xFF003354),
-    primaryContainer = Color(0xFF004A75),
-    onPrimaryContainer = Color(0xFFC9E6FF),
-    secondaryContainer = Color(0xFF3F4759),
-    onSecondaryContainer = Color(0xFFDDE1F9),
-    surface = Color(0xFF121318),
-    onSurface = Color(0xFFE4E1E9),
-    surfaceContainerLowest = Color(0xFF0C0D12),
-    surfaceContainerLow = Color(0xFF191A20),
-    surfaceContainer = Color(0xFF1D1E24),
-    surfaceContainerHigh = Color(0xFF27282F),
-    surfaceContainerHighest = Color(0xFF32333A),
-    surfaceVariant = Color(0xFF45464F),
-    onSurfaceVariant = Color(0xFFC5C6D0),
-    outline = Color(0xFF8F909A)
-)
-
-private val PidTypography = Typography(
-    headlineMedium = TextStyle(
-        fontSize = 28.sp,
-        lineHeight = 34.sp,
-        fontWeight = FontWeight.Bold
-    ),
-    headlineSmall = TextStyle(
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
-        fontWeight = FontWeight.Bold
-    ),
-    titleLarge = TextStyle(
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        fontWeight = FontWeight.Bold
-    ),
-    titleMedium = TextStyle(
-        fontSize = 17.sp,
-        lineHeight = 24.sp,
-        fontWeight = FontWeight.SemiBold
-    ),
-    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
-    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
-    labelLarge = TextStyle(
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        fontWeight = FontWeight.Medium
-    ),
-    labelMedium = TextStyle(
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        fontWeight = FontWeight.Medium
-    ),
-    labelSmall = TextStyle(
-        fontSize = 11.sp,
-        lineHeight = 15.sp,
-        fontWeight = FontWeight.Medium
-    )
-)
-
-private val PidShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(32.dp)
-)
 
 internal data class PidUiStrings(
     val title: String,
@@ -301,7 +202,7 @@ internal fun createPidComposeView(
                 LocalContext provides moduleContext,
                 LocalResources provides moduleResources
             ) {
-                PidComposeTheme {
+                PauxvTheme {
                     PidScreen(
                         strings = strings,
                         searchContext = moduleContext,
@@ -312,17 +213,6 @@ internal fun createPidComposeView(
             }
         }
     }
-}
-
-@Composable
-private fun PidComposeTheme(content: @Composable () -> Unit) {
-    MaterialExpressiveTheme(
-        colorScheme = if (isSystemInDarkTheme()) PidDarkColors else PidLightColors,
-        motionScheme = MotionScheme.expressive(),
-        typography = PidTypography,
-        shapes = PidShapes,
-        content = content
-    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -467,14 +357,13 @@ private fun PidHero(strings: PidUiStrings) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Surface(
             modifier = Modifier.size(64.dp),
-            shape = RoundedCornerShape(22.dp),
+            shape = MaterialTheme.shapes.largeIncreased,
             color = MaterialTheme.colorScheme.primaryContainer
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     text = "PID",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLargeEmphasized,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
@@ -483,7 +372,7 @@ private fun PidHero(strings: PidUiStrings) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = strings.title,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineMediumEmphasized,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(Modifier.height(4.dp))
@@ -536,7 +425,7 @@ private fun PidSearchPanel(
             ) {
                 if (loading) {
                     LoadingIndicator(
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(24.dp),
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Spacer(Modifier.width(10.dp))
@@ -603,14 +492,13 @@ private fun PidStatusPanel(
         ) {
             Surface(
                 modifier = Modifier.size(56.dp),
-                shape = RoundedCornerShape(18.dp),
+                shape = MaterialTheme.shapes.largeIncreased,
                 color = badgeContainer
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
                         text = badge,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
                         color = badgeContent
                     )
                 }
@@ -619,8 +507,7 @@ private fun PidStatusPanel(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
                     color = titleColor
                 )
                 if (body != null) {
@@ -652,8 +539,7 @@ private fun DirectOpenDialog(
         title = {
             Text(
                 text = "${strings.directOpen} · PID $pid",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
+                style = MaterialTheme.typography.titleLargeEmphasized
             )
         },
         text = {
@@ -723,7 +609,7 @@ private fun PidResultItem(
             PidThumbnail(
                 url = if (isUser) info?.avatarUrl else result.thumbnailUrl,
                 size = if (isUser) 64.dp else 76.dp,
-                shape = if (isUser) CircleShape else RoundedCornerShape(18.dp),
+                shape = if (isUser) CircleShape else MaterialTheme.shapes.largeIncreased,
                 fallback = (if (isUser) info?.name else result.title)
                     ?.trim()
                     ?.take(1)
@@ -767,8 +653,7 @@ private fun PidResultItem(
         content = {
             Text(
                 text = result.title.ifBlank { "PID ${result.id}" },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMediumEmphasized,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -868,7 +753,7 @@ private fun PidThumbnail(
                 modifier = Modifier.fillMaxSize()
             )
             loading -> LoadingIndicator(
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(24.dp),
                 color = MaterialTheme.colorScheme.primary
             )
             else -> Text(

@@ -9,7 +9,6 @@ import android.util.Log
 import android.view.ViewTreeObserver
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,13 +30,10 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -50,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
@@ -62,12 +57,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
@@ -102,78 +94,6 @@ internal data class HistoryWorkDetail(
     val kind: String,
     val isR18: Boolean
 )
-
-/**
- * Slightly larger and heavier than the baseline M3 scale, as recommended by
- * Material 3 Expressive. Only the styles used by this screen are overridden.
- */
-private val HistoryTypography = Typography(
-    headlineSmall = TextStyle(
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.sp
-    ),
-    titleLarge = TextStyle(
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        fontWeight = FontWeight.Bold
-    ),
-    titleMedium = TextStyle(
-        fontSize = 17.sp,
-        lineHeight = 24.sp,
-        fontWeight = FontWeight.SemiBold
-    ),
-    titleSmall = TextStyle(
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
-        fontWeight = FontWeight.SemiBold
-    ),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
-    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
-    labelLarge = TextStyle(
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        fontWeight = FontWeight.Medium
-    ),
-    labelMedium = TextStyle(
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        fontWeight = FontWeight.Medium
-    ),
-    labelSmall = TextStyle(
-        fontSize = 11.sp,
-        lineHeight = 15.sp,
-        fontWeight = FontWeight.Medium
-    )
-)
-
-private val HistoryLightColors = SettingsLightColors.copy(
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF4F2FA),
-    surfaceContainer = Color(0xFFEEECF4),
-    surfaceContainerHigh = Color(0xFFE8E6EE),
-    surfaceContainerHighest = Color(0xFFE2E0E9)
-)
-
-private val HistoryDarkColors = SettingsDarkColors.copy(
-    surfaceContainerLowest = Color(0xFF0C0D12),
-    surfaceContainerLow = Color(0xFF191A20),
-    surfaceContainer = Color(0xFF1D1E24),
-    surfaceContainerHigh = Color(0xFF27282F),
-    surfaceContainerHighest = Color(0xFF32333A)
-)
-
-@Composable
-private fun HistoryTheme(content: @Composable () -> Unit) {
-    MaterialExpressiveTheme(
-        colorScheme = if (isSystemInDarkTheme()) HistoryDarkColors else HistoryLightColors,
-        motionScheme = MotionScheme.expressive(),
-        typography = HistoryTypography,
-        shapes = SettingsShapes,
-        content = content
-    )
-}
 
 internal object LocalHistoryStore {
     private const val TAG = "PAuxiliary"
@@ -329,7 +249,7 @@ internal fun createHistoryModeBar(
                 LocalContext provides moduleContext,
                 LocalResources provides moduleResources
             ) {
-                HistoryTheme {
+                PauxvTheme {
                     HistoryModeBar(initialLocal = initialLocal, onSelect = onSelect)
                 }
             }
@@ -355,7 +275,7 @@ internal fun createLocalHistoryView(
                 LocalContext provides moduleContext,
                 LocalResources provides moduleResources
             ) {
-                HistoryTheme {
+                PauxvTheme {
                     LocalHistoryScreen(
                         context = moduleContext.applicationContext,
                         onOpen = onOpen
@@ -404,8 +324,11 @@ private fun HistoryModeBar(initialLocal: Boolean, onSelect: (Boolean) -> Unit) {
             ) {
                 Text(
                     text = stringResource(R.string.history_tab_pixiv),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (local) FontWeight.Medium else FontWeight.Bold
+                    style = if (local) {
+                        MaterialTheme.typography.labelLarge
+                    } else {
+                        MaterialTheme.typography.labelLargeEmphasized
+                    }
                 )
             }
             ToggleButton(
@@ -423,8 +346,11 @@ private fun HistoryModeBar(initialLocal: Boolean, onSelect: (Boolean) -> Unit) {
             ) {
                 Text(
                     text = stringResource(R.string.history_tab_local),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (local) FontWeight.Bold else FontWeight.Medium
+                    style = if (local) {
+                        MaterialTheme.typography.labelLargeEmphasized
+                    } else {
+                        MaterialTheme.typography.labelLarge
+                    }
                 )
             }
         }
@@ -515,7 +441,7 @@ private fun LocalHistoryHeader(count: Int, onRefresh: () -> Unit) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = stringResource(R.string.history_local_title),
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.headlineSmallEmphasized,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(Modifier.height(2.dp))
@@ -582,14 +508,13 @@ private fun LocalHistoryMessage(
         ) {
             Surface(
                 modifier = Modifier.size(104.dp),
-                shape = RoundedCornerShape(36.dp),
+                shape = MaterialTheme.shapes.extraLargeIncreased,
                 color = badgeContainer
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
                         text = badge,
-                        style = MaterialTheme.typography.displayMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
                         color = badgeContent
                     )
                 }
@@ -597,8 +522,7 @@ private fun LocalHistoryMessage(
             Spacer(Modifier.height(24.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLargeEmphasized,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center
             )
@@ -666,7 +590,7 @@ private fun LocalHistoryRow(
     Card(
         onClick = { onOpen(entry) },
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.largeIncreased,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
@@ -709,7 +633,7 @@ private fun LocalHistoryRow(
                         Text(
                             text = stringResource(R.string.history_r18),
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onError
                         )
                     }
                 }
@@ -729,8 +653,7 @@ private fun LocalHistoryRow(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )

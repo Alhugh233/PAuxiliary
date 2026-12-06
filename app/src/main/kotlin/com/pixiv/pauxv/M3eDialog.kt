@@ -9,7 +9,6 @@ import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -28,7 +28,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,7 +49,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
@@ -100,7 +101,7 @@ internal fun showM3eDialog(
                 LocalContext provides moduleContext,
                 LocalResources provides moduleResources
             ) {
-                ModuleSettingsTheme {
+                PauxvTheme {
                     if (sheet) {
                         M3eSheet(data) { dialog.dismiss() }
                     } else {
@@ -139,18 +140,17 @@ private fun M3eAlert(data: M3eDialogData, onDismiss: () -> Unit) {
     val neutral = data.neutral
     Surface(
         modifier = Modifier
-            .width(340.dp)
+            .widthIn(min = 280.dp, max = 560.dp)
+            .fillMaxWidth(0.9f)
             .wrapContentHeight(),
         shape = MaterialTheme.shapes.extraLarge,
-        tonalElevation = 6.dp,
-        color = MaterialTheme.colorScheme.surface
+        color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Column(Modifier.padding(24.dp)) {
             data.title?.takeIf { it.isNotBlank() }?.let {
                 Text(
                     text = it,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.headlineSmallEmphasized
                 )
                 Spacer(Modifier.height(12.dp))
             }
@@ -198,6 +198,7 @@ private fun M3eAlert(data: M3eDialogData, onDismiss: () -> Unit) {
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun M3eSheet(data: M3eDialogData, onDismiss: () -> Unit) {
     var selected by remember { mutableIntStateOf(data.checkedItem) }
@@ -208,8 +209,7 @@ private fun M3eSheet(data: M3eDialogData, onDismiss: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        tonalElevation = 6.dp,
-        color = MaterialTheme.colorScheme.surface
+        color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Column(
             modifier = Modifier
@@ -229,8 +229,7 @@ private fun M3eSheet(data: M3eDialogData, onDismiss: () -> Unit) {
             data.title?.takeIf { it.isNotBlank() }?.let {
                 Text(
                     text = it,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleLargeEmphasized,
                     modifier = Modifier.padding(horizontal = 24.dp)
                 )
                 Spacer(Modifier.height(8.dp))
@@ -253,30 +252,59 @@ private fun M3eSheet(data: M3eDialogData, onDismiss: () -> Unit) {
                     .fillMaxWidth()
                     .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
             ) {
-                data.items?.forEachIndexed { index, label ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                selected = index
-                                data.onItem?.invoke(index)
-                                if (!data.singleChoice) onDismiss()
-                            }
-                            .padding(horizontal = 24.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                val items = data.items.orEmpty()
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(
+                        ListItemDefaults.SegmentedGap
+                    )
+                ) {
+                    items.forEachIndexed { index, label ->
                         if (data.singleChoice) {
-                            RadioButton(
+                            SegmentedListItem(
                                 selected = index == selected,
-                                onClick = null
+                                onClick = {
+                                    selected = index
+                                    data.onItem?.invoke(index)
+                                },
+                                shapes = ListItemDefaults.segmentedShapes(
+                                    index = index,
+                                    count = items.size
+                                ),
+                                leadingContent = {
+                                    RadioButton(
+                                        selected = index == selected,
+                                        onClick = null
+                                    )
+                                },
+                                content = {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                },
+                                colors = ListItemDefaults.segmentedColors()
                             )
-                            Spacer(Modifier.width(12.dp))
+                        } else {
+                            SegmentedListItem(
+                                onClick = {
+                                    data.onItem?.invoke(index)
+                                    onDismiss()
+                                },
+                                shapes = ListItemDefaults.segmentedShapes(
+                                    index = index,
+                                    count = items.size
+                                ),
+                                content = {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                },
+                                colors = ListItemDefaults.segmentedColors()
+                            )
                         }
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.bodyLarge
-                        )
                     }
                 }
             }

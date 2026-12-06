@@ -10,7 +10,6 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.ViewGroup
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,27 +25,20 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Shapes
 import androidx.compose.material3.Slider
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -56,19 +48,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -83,88 +72,6 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlin.math.roundToInt
 
 private const val MODULE_PACKAGE = "com.pixiv.pauxv"
-
-internal val SettingsLightColors = lightColorScheme(
-    primary = Color(0xFF00639B),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFC9E6FF),
-    onPrimaryContainer = Color(0xFF001D33),
-    secondaryContainer = Color(0xFFDDE1F9),
-    onSecondaryContainer = Color(0xFF161B2C),
-    surface = Color(0xFFFBF8FF),
-    onSurface = Color(0xFF1B1B21),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF4F2FA),
-    surfaceContainer = Color(0xFFEEECF4),
-    surfaceContainerHigh = Color(0xFFE8E6EE),
-    surfaceContainerHighest = Color(0xFFE2E0E9),
-    surfaceVariant = Color(0xFFE1E2EC),
-    onSurfaceVariant = Color(0xFF45464F),
-    outline = Color(0xFF757780)
-)
-
-internal val SettingsDarkColors = darkColorScheme(
-    primary = Color(0xFF96CCFF),
-    onPrimary = Color(0xFF003354),
-    primaryContainer = Color(0xFF004A75),
-    onPrimaryContainer = Color(0xFFC9E6FF),
-    secondaryContainer = Color(0xFF3F4759),
-    onSecondaryContainer = Color(0xFFDDE1F9),
-    surface = Color(0xFF121318),
-    onSurface = Color(0xFFE4E1E9),
-    surfaceContainerLowest = Color(0xFF0C0D12),
-    surfaceContainerLow = Color(0xFF191A20),
-    surfaceContainer = Color(0xFF1D1E24),
-    surfaceContainerHigh = Color(0xFF27282F),
-    surfaceContainerHighest = Color(0xFF32333A),
-    surfaceVariant = Color(0xFF45464F),
-    onSurfaceVariant = Color(0xFFC5C6D0),
-    outline = Color(0xFF8F909A)
-)
-
-internal val SettingsShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(32.dp)
-)
-
-private val SettingsTypography = Typography(
-    headlineMedium = TextStyle(
-        fontSize = 30.sp,
-        lineHeight = 36.sp,
-        fontWeight = FontWeight.Bold
-    ),
-    headlineSmall = TextStyle(
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
-        fontWeight = FontWeight.Bold
-    ),
-    titleLarge = TextStyle(
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        fontWeight = FontWeight.Bold
-    ),
-    titleMedium = TextStyle(
-        fontSize = 17.sp,
-        lineHeight = 24.sp,
-        fontWeight = FontWeight.SemiBold
-    ),
-    titleSmall = TextStyle(
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
-        fontWeight = FontWeight.SemiBold
-    ),
-    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
-    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
-    labelLarge = TextStyle(
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        fontWeight = FontWeight.Medium
-    )
-)
 
 internal class SettingsComposeContext(
     base: Context,
@@ -264,7 +171,7 @@ internal fun showModuleSettings(
                 LocalContext provides moduleContext,
                 LocalResources provides moduleResources
             ) {
-                ModuleSettingsTheme {
+                PauxvTheme {
                     ModuleSettingsScreen(
                         context = moduleContext,
                         version = moduleVersion(hostContext),
@@ -317,7 +224,7 @@ internal fun showTrendTagDialog(
                 LocalContext provides moduleContext,
                 LocalResources provides moduleResources
             ) {
-                ModuleSettingsTheme {
+                PauxvTheme {
                     TrendTagDialogContent(
                         tag = tag,
                         hasWork = hasWork,
@@ -360,15 +267,13 @@ private fun TrendTagDialogContent(
 ) {
     Surface(
         modifier = Modifier.width(320.dp),
-        shape = MaterialTheme.shapes.large,
-        tonalElevation = 6.dp,
-        color = MaterialTheme.colorScheme.surface
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Column(Modifier.padding(20.dp)) {
             Text(
                 text = stringResource(R.string.trend_tag_dialog_title, tag),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
+                style = MaterialTheme.typography.titleLargeEmphasized
             )
             Spacer(Modifier.height(16.dp))
             Button(
@@ -376,28 +281,31 @@ private fun TrendTagDialogContent(
                     onDismiss()
                     onSearch()
                 },
+                shape = MaterialTheme.shapes.extraLarge,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.trend_tag_search))
             }
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(
+            FilledTonalButton(
                 onClick = {
                     onDismiss()
                     onOpenWork()
                 },
                 enabled = hasWork,
+                shape = MaterialTheme.shapes.extraLarge,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.trend_tag_open_work))
             }
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(
+            FilledTonalButton(
                 onClick = {
                     onDismiss()
                     onWorkInfo()
                 },
                 enabled = hasWork,
+                shape = MaterialTheme.shapes.extraLarge,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.trend_tag_work_info))
@@ -417,17 +325,6 @@ private fun moduleVersion(context: Context): String {
     return runCatching {
         context.packageManager.getPackageInfo(MODULE_PACKAGE, 0).versionName
     }.getOrNull()?.takeIf { it.isNotBlank() } ?: "1.4"
-}
-
-@Composable
-internal fun ModuleSettingsTheme(content: @Composable () -> Unit) {
-    MaterialExpressiveTheme(
-        colorScheme = if (isSystemInDarkTheme()) SettingsDarkColors else SettingsLightColors,
-        motionScheme = MotionScheme.expressive(),
-        typography = SettingsTypography,
-        shapes = SettingsShapes,
-        content = content
-    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -471,7 +368,7 @@ private fun SettingsHeader(version: String, onClose: () -> Unit) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = stringResource(R.string.module_settings),
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.headlineSmallEmphasized,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(Modifier.height(2.dp))
@@ -514,8 +411,11 @@ private fun SettingsTabBar(tab: Int, onSelect: (Int) -> Unit) {
         ) {
             Text(
                 text = stringResource(R.string.settings_tab_config),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (tab == 0) FontWeight.Bold else FontWeight.Medium
+                style = if (tab == 0) {
+                    MaterialTheme.typography.labelLargeEmphasized
+                } else {
+                    MaterialTheme.typography.labelLarge
+                }
             )
         }
         ToggleButton(
@@ -528,8 +428,11 @@ private fun SettingsTabBar(tab: Int, onSelect: (Int) -> Unit) {
         ) {
             Text(
                 text = stringResource(R.string.settings_tab_about),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (tab == 1) FontWeight.Bold else FontWeight.Medium
+                style = if (tab == 1) {
+                    MaterialTheme.typography.labelLargeEmphasized
+                } else {
+                    MaterialTheme.typography.labelLarge
+                }
             )
         }
     }
@@ -667,7 +570,7 @@ private fun AboutScreen(version: String, modifier: Modifier = Modifier) {
                 Column(modifier = Modifier.padding(24.dp)) {
                     Text(
                         text = "PAuxiliary",
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineMediumEmphasized,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Spacer(Modifier.height(10.dp))
@@ -694,7 +597,7 @@ private fun AboutScreen(version: String, modifier: Modifier = Modifier) {
         item {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
+                shape = MaterialTheme.shapes.largeIncreased,
                 color = MaterialTheme.colorScheme.surfaceContainerLow
             ) {
                 Text(
@@ -725,8 +628,7 @@ private fun SettingsSection(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleSmallEmphasized,
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
@@ -776,9 +678,15 @@ private fun FeatureSwitchRow(
 
 @Composable
 private fun BlurRadiusRow(radius: Int, onRadiusChange: (Int) -> Unit) {
+    val sliderState = rememberSliderState(
+        value = radius.toFloat(),
+        steps = ModulePrefs.MAX_BLUR_RADIUS - ModulePrefs.MIN_BLUR_RADIUS - 1,
+        trackRange = ModulePrefs.MIN_BLUR_RADIUS.toFloat()..ModulePrefs.MAX_BLUR_RADIUS.toFloat()
+    )
+    val label = stringResource(R.string.settings_blur_radius)
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.largeIncreased,
         color = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Column(
@@ -791,7 +699,7 @@ private fun BlurRadiusRow(radius: Int, onRadiusChange: (Int) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.settings_blur_radius),
+                    text = label,
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
@@ -800,7 +708,7 @@ private fun BlurRadiusRow(radius: Int, onRadiusChange: (Int) -> Unit) {
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
-                        text = "${radius}dp",
+                        text = "${sliderState.value.roundToInt()}dp",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
@@ -809,10 +717,12 @@ private fun BlurRadiusRow(radius: Int, onRadiusChange: (Int) -> Unit) {
             }
             Spacer(Modifier.height(4.dp))
             Slider(
-                value = radius.toFloat(),
-                onValueChange = { onRadiusChange(it.roundToInt()) },
-                valueRange = ModulePrefs.MIN_BLUR_RADIUS.toFloat()..ModulePrefs.MAX_BLUR_RADIUS.toFloat(),
-                steps = ModulePrefs.MAX_BLUR_RADIUS - ModulePrefs.MIN_BLUR_RADIUS - 1
+                state = sliderState,
+                onValueChange = {
+                    sliderState.value = it
+                    onRadiusChange(it.roundToInt())
+                },
+                modifier = Modifier.semantics { contentDescription = label }
             )
         }
     }
