@@ -2585,6 +2585,9 @@ class ModuleMain : XposedModule() {
         if (newItems.size == items.size) return
 
         itemsField.set(peObj, newItems.toTypedArray())
+        if (deleteLabel != null) {
+            Log.i(TAG, "History: delete action added for ${workData.javaClass.name}")
+        }
         listenerField.set(peObj, DialogInterface.OnClickListener { dlg, which ->
             when {
                 which == detailIdx -> showWorkDetailDialog(dlg, workData)
@@ -2601,15 +2604,13 @@ class ModuleMain : XposedModule() {
     }
 
     private fun extractWorkFromListener(listener: DialogInterface.OnClickListener): Any? {
-        // Listener lambda: a(byte) b(Object) c(Object) d(Serializable work)
-        // The work item is the only Serializable-typed field.
-        for (f in listener.javaClass.declaredFields) {
-            // Skip String payloads used by unrelated dialogs; the work model is a
-            // Serializable entity (the work model).
-            if (Serializable::class.java.isAssignableFrom(f.type) && f.type != String::class.java) {
-                f.isAccessible = true
-                return f.get(listener)
-            }
+        // Listener lambdas capture the work model in a Serializable field.
+        for (field in listener.javaClass.declaredFields) {
+            if (!Serializable::class.java.isAssignableFrom(field.type)) continue
+            if (field.type == String::class.java) continue
+            field.isAccessible = true
+            val value = runCatching { field.get(listener) }.getOrNull() ?: continue
+            if (isWorkItem(value)) return value
         }
         return null
     }
@@ -2678,12 +2679,29 @@ class ModuleMain : XposedModule() {
     /** Work models expose the user as getUser() (older), g0() or f0(). */
     private fun findUser(work: Any): Any? {
         for (name in arrayOf("getUser", "g0", "f0")) {
-            try {
-                val value = work.javaClass.getMethod(name).invoke(work)
-                if (value != null) return value
-            } catch (_: Exception) { }
+            val value = runCatching { work.javaClass.getMethod(name).invoke(work) }.getOrNull()
+            if (looksLikeUser(value)) return value
+        }
+        for (field in work.javaClass.declaredFields) {
+            if (field.type.isPrimitive || field.type == String::class.java) continue
+            if (Collection::class.java.isAssignableFrom(field.type)) continue
+            field.isAccessible = true
+            val value = runCatching { field.get(work) }.getOrNull() ?: continue
+            if (looksLikeUser(value)) return value
         }
         return null
+    }
+
+    private fun looksLikeUser(value: Any?): Boolean {
+        if (value == null || value is String || value is Number || value is Boolean) return false
+        val fields = value.javaClass.declaredFields
+        val hasNumericId = fields.any {
+            it.type == java.lang.Long.TYPE ||
+                it.type == java.lang.Long::class.java ||
+                it.type == Integer.TYPE
+        }
+        val stringFields = fields.count { it.type == String::class.java }
+        return hasNumericId && stringFields >= 2
     }
 
     /** PixivUser(id=a, name=b, account=c, comment=d). */

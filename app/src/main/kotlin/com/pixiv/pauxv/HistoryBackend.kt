@@ -137,9 +137,18 @@ internal class HistoryBackendController(
         return true
     }
 
-    private fun modelId(model: Any): Long? = runCatching {
-        (model.javaClass.getMethod("getId").invoke(model) as? Number)?.toLong()
-    }.getOrNull()
+    private fun modelId(model: Any): Long? {
+        val byMethod = runCatching {
+            (model.javaClass.getMethod("getId").invoke(model) as? Number)?.toLong()
+        }.getOrNull()
+        if (byMethod != null) return byMethod
+        return runCatching {
+            model.javaClass.declaredFields
+                .firstOrNull { it.type == java.lang.Long.TYPE }
+                ?.apply { isAccessible = true }
+                ?.getLong(model)
+        }.getOrNull()
+    }
 
     private fun isNovelWork(work: Any): Boolean {
         novelModelType?.let { if (it.isInstance(work)) return true }
