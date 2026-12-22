@@ -152,7 +152,6 @@ class ModuleMain : XposedModule() {
         if (bridge != null && bridge.isValid) {
             installM3eDialogs(cl, bridge)
             installTrialHook(bridge, cl)
-            installAbTestHook(bridge, cl)
             installWorkDetailHook(bridge, cl)
             // Keep the bridge alive: the browsing-history backend resolves its
             // native adapter/model mappers lazily when the history page opens.
@@ -160,7 +159,6 @@ class ModuleMain : XposedModule() {
         } else {
             Log.w(TAG, "DexKit unavailable, using fallback")
             installTrialFallback(cl)
-            installAbTestFallback(cl)
             installWorkDetailFallback(cl)
         }
     }
@@ -848,29 +846,30 @@ class ModuleMain : XposedModule() {
     ): List<Method> {
         val contentTypeName = "jp.pxv.android.domain.commonentity.ContentType"
 
-        // Two independent markers from the click handler:
-        //   tf.SEARCH_ILLUST_AT_TREND_TAG  (enum string "SearchIllustAtTrendTag")
-        //   ix8.EXACT_MATCH_FOR_TAGS      (enum string "exact_match_for_tags")
-        // Both are resolved from their strings because the classes are obfuscated.
+        // Two independent enum strings used by the trend-tag click handler.
+        // Resolve the enum classes from their DEX string literals.
         val typeNames = LinkedHashSet<String>()
         for (marker in arrayOf("SearchIllustAtTrendTag", "exact_match_for_tags")) {
             val typeName = runCatching {
                 bridge.findClass {
                     matcher { addUsingString(marker) }
-                }.firstOrNull()?.name
+                }.mapNotNull { classData ->
+                    runCatching { classData.getInstance(classLoader) }.getOrNull()
+                }.firstOrNull { it.isEnum }?.name
             }.getOrNull()
             if (typeName != null) {
                 typeNames += typeName
             } else {
-                Log.w(TAG, "TrendTag: marker class not found: $marker")
+                Log.w(TAG, "TrendTag: marker enum not found: $marker")
             }
         }
         Log.i(TAG, "TrendTag: callback marker types=$typeNames")
 
-        val out = LinkedHashSet<Method>()
+        val candidates = LinkedHashSet<Method>()
         for (typeName in typeNames) {
             val results = bridge.findMethod {
                 matcher {
+                    name = "invoke"
                     paramCount = 1
                     returnType = "java.lang.Object"
                     addUsingField { type = contentTypeName }
@@ -882,15 +881,27 @@ class ModuleMain : XposedModule() {
                     result.getClassInstance(classLoader)
                 }.getOrNull() ?: continue
                 if (cls.isInterface) continue
-                if (cls.declaredFields.none { it.type == java.lang.Byte.TYPE }) continue
-                val types = result.paramTypeNames
-                if (types.size != 1 || types[0] != "java.lang.Object") continue
-                runCatching {
+                val method = runCatching {
                     result.getMethodInstance(classLoader)
-                }.getOrNull()?.let { out += it }
+                }.getOrNull() ?: continue
+                if (method.parameterTypes.size != 1 ||
+                    method.parameterTypes[0] != Any::class.java
+                ) continue
+                candidates += method
             }
         }
-        return out.toList()
+        val preferred = candidates.filter { method ->
+            method.declaringClass.declaredFields.any { it.type == java.lang.Byte.TYPE }
+        }
+        Log.i(
+            TAG,
+            "TrendTag: callback candidates=" +
+                candidates.joinToString { "${it.declaringClass.name}.${it.name}" } +
+                " preferred=${preferred.size}"
+        )
+        // The byte-field class is R8's merged dispatcher; prefer it, but do
+        // not depend on that implementation detail if R8 stops merging.
+        return (preferred.ifEmpty { candidates }).toList()
     }
 
     private fun installTrendTagTouch(classLoader: ClassLoader) {
@@ -2095,15 +2106,21 @@ class ModuleMain : XposedModule() {
             val cls = runCatching {
                 result.getClassInstance(classLoader)
             }.getOrNull() ?: continue
-            val hasItems = cls.declaredFields.any {
-                it.type.isArray && it.type.componentType == CharSequence::class.java
-            }
-            val hasListener = cls.declaredFields.any {
-                DialogInterface.OnClickListener::class.java.isAssignableFrom(it.type)
-            }
-            if (hasItems && hasListener) return cls
+            if (isDialogParamsClass(cls)) return cls
         }
-        return runCatching { classLoader.loadClass("we") }.getOrNull()
+        return runCatching { classLoader.loadClass("we") }
+            .getOrNull()
+            ?.takeIf { isDialogParamsClass(it) }
+    }
+
+    private fun isDialogParamsClass(cls: Class<*>): Boolean {
+        val hasItems = cls.declaredFields.any {
+            it.type.isArray && it.type.componentType == CharSequence::class.java
+        }
+        val hasListener = cls.declaredFields.any {
+            DialogInterface.OnClickListener::class.java.isAssignableFrom(it.type)
+        }
+        return hasItems && hasListener
     }
 
     private fun findDialogBuilderClass(
@@ -2125,7 +2142,15 @@ class ModuleMain : XposedModule() {
                 if (cls.declaredFields.any { it.type == paramsClass }) return cls
             }
         }
-        return runCatching { classLoader.loadClass("af") }.getOrNull()
+        return runCatching {
+            classLoader.loadClass("af").takeIf { cls ->
+                cls.declaredFields.any { it.type == paramsClass } &&
+                    cls.declaredMethods.any {
+                        it.parameterTypes.isEmpty() &&
+                            Dialog::class.java.isAssignableFrom(it.returnType)
+                    }
+            }
+        }.getOrNull()
     }
 
     private fun readDialogSpec(
@@ -2899,7 +2924,7 @@ class ModuleMain : XposedModule() {
                 val cls = runCatching { classLoader.loadClass(name) }.getOrNull() ?: continue
                 val method = cls.declaredMethods.firstOrNull {
                     it.name == "a" && it.parameterCount == 2 &&
-                        it.parameterTypes[0].name == "ct0"
+                        HistoryMmkv.isHistoryModelClass(it.parameterTypes[0])
                 } ?: continue
                 hook(method).intercept { chain ->
                     recordHistoryModel(moduleApk, chain.getArg(0))
@@ -3118,57 +3143,63 @@ class ModuleMain : XposedModule() {
     }
 
     private fun installTrialHook(bridge: DexKitBridge, cl: ClassLoader) {
-        // Strategy 1: string is more unique, try first
-        var m = findMethodByStr(bridge, cl,
-            "core_local_preference_key_first_launch_time_millis", "long", 0)
-        // Strategy 2: number search, filter out SDK noise
+        val m = findTrialDaysMethod(bridge, cl)
+            ?: findMethodDirect(cl, "su3", "q", 0)
         if (m == null) {
-            val results = bridge.findMethod {
-                excludePackages("com.bytedance", "com.google", "com.android",
-                    "androidx", "kotlin", "okhttp3", "retrofit2", "io", "org")
-                matcher {
-                    addUsingNumber(86400000L)
-                    this.returnType = "long"
-                    this.paramCount = 0
-                }
-            }
-            for (r in results) {
-                val cls = r.declaredClassName
-                // Default-package class has no dots; also match defpackage classes
-                if (!cls.contains(".")) {
-                    m = r.getMethodInstance(cl)
-                    break
-                }
-            }
+            Log.e(TAG, "Trial FAILED: method not found")
+            return
         }
-        // Strategy 3: direct lookup
-        if (m == null) m = findMethodDirect(cl, "su3", "q", 0)
-
-        if (m != null) {
-            hook(m).intercept { chain ->
-                val premium = isPremiumAccount()
-                if (!trialPremiumLogged) {
-                    trialPremiumLogged = true
-                    Log.i(TAG, "Trial: premium=$premium")
-                }
-                if (premium) chain.proceed() else 0L
-            }
-            deoptimize(m)
-            Log.i(TAG, "Trial: ${m.declaringClass.name}.${m.name}")
-        } else {
-            Log.e(TAG, "Trial FAILED")
-        }
+        hookTrialMethod(m, "Trial")
     }
 
-    private fun installAbTestHook(bridge: DexKitBridge, cl: ClassLoader) {
-        var m = findMethodByStr(bridge, cl,
-            "android_ab_test_search_result_trial", "boolean", 0)
-        if (m == null) m = findMethodByStr(bridge, cl,
-            "] cannot be converted to a boolean.", "boolean", 0, StringMatchType.EndsWith)
-        if (m == null) m = findMethodDirect(cl, "pc3", "a", 0)
+    private fun findTrialDaysMethod(bridge: DexKitBridge, cl: ClassLoader): Method? {
+        // The preference key is an R.string resource ID, not a DEX string.
+        // Anchor on the actual behaviour instead: a no-arg long method that
+        // reads SharedPreferences.getLong and divides by 86400000.
+        val results = runCatching {
+            bridge.findMethod {
+                matcher {
+                    addUsingNumber(86400000L)
+                    addInvoke("Landroid/content/SharedPreferences;->getLong(Ljava/lang/String;J)J")
+                    returnType = "long"
+                    paramCount = 0
+                }
+            }
+        }.onFailure { Log.w(TAG, "Trial: DexKit search failed: ${it.message}") }
+            .getOrNull()
+            .orEmpty()
+        val candidates = results.mapNotNull { result ->
+            runCatching { result.getMethodInstance(cl) }.getOrNull()
+        }.filter {
+            it.returnType == java.lang.Long.TYPE && it.parameterCount == 0
+        }
+        if (candidates.isNotEmpty()) {
+            Log.i(
+                TAG,
+                "Trial: candidates=" +
+                    candidates.joinToString { "${it.declaringClass.name}.${it.name}" }
+            )
+        } else {
+            Log.w(TAG, "Trial: no DexKit candidate")
+        }
+        return candidates.firstOrNull()
+    }
 
-        if (m != null) { hook(m).intercept { true }; deoptimize(m); Log.i(TAG, "AB test: ${m.declaringClass.name}.${m.name}") }
-        else Log.e(TAG, "AB test FAILED")
+    private fun hookTrialMethod(m: Method, label: String) {
+        if (m.returnType != java.lang.Long.TYPE || m.parameterCount != 0) {
+            Log.e(TAG, "Trial FAILED: unexpected method ${m.declaringClass.name}.${m.name}")
+            return
+        }
+        hook(m).intercept { chain ->
+            val premium = isPremiumAccount()
+            if (!trialPremiumLogged) {
+                trialPremiumLogged = true
+                Log.i(TAG, "Trial: premium=$premium")
+            }
+            if (premium) chain.proceed() else 0L
+        }
+        deoptimize(m)
+        Log.i(TAG, "$label: ${m.declaringClass.name}.${m.name}")
     }
 
     private fun installWorkDetailFallback(classLoader: ClassLoader) {
@@ -3195,77 +3226,58 @@ class ModuleMain : XposedModule() {
                 .firstOrNull { Context::class.java.isAssignableFrom(it.type) }
                 ?.apply { isAccessible = true }
 
-            for (m in teClass.declaredMethods) {
-                if (m.parameterTypes.isNotEmpty() || m.returnType == Void.TYPE) continue
-                hook(m).intercept { chain ->
-                    val teObj = chain.thisObject
-                    val peObj = peField.get(teObj)
-                    @Suppress("UNCHECKED_CAST")
-                    val items = itemsField.get(peObj) as? Array<CharSequence>
-                    val peContext = try {
-                        peContextField?.get(peObj) as? Context
-                    } catch (_: Exception) { null }
-                    val detailLabel = str(peContext, R.string.view_details, "View details")
-                    if (items != null && items.none { it?.toString() == detailLabel }) {
-                        val origListener = listenerField.get(peObj) as? DialogInterface.OnClickListener
-                        val workData = if (origListener != null) extractWorkFromListener(origListener) else null
-                        if (origListener != null && workData != null && isWorkItem(workData)) {
-                            val newItems = items + detailLabel
-                            itemsField.set(peObj, newItems)
-                            val idx = newItems.size - 1
-                            listenerField.set(peObj, DialogInterface.OnClickListener { dlg, which ->
-                                if (which == idx) showWorkDetailDialog(dlg, workData)
-                                else origListener.onClick(dlg, which)
-                            })
-                        }
-                    }
-                    chain.proceed()
-                }
+            val createMethod = teClass.declaredMethods.firstOrNull {
+                it.name == "create" && it.parameterTypes.isEmpty() && it.returnType != Void.TYPE
+            } ?: teClass.declaredMethods.firstOrNull {
+                it.parameterTypes.isEmpty() && it.returnType != Void.TYPE &&
+                    Dialog::class.java.isAssignableFrom(it.returnType)
             }
-            Log.i(TAG, "WD(fb): hook installed")
+            if (createMethod == null) {
+                Log.e(TAG, "WD(fb): create() not found in ${teClass.name}")
+                return
+            }
+            hook(createMethod).intercept { chain ->
+                val teObj = chain.thisObject
+                val peObj = peField.get(teObj)
+                @Suppress("UNCHECKED_CAST")
+                val items = itemsField.get(peObj) as? Array<CharSequence>
+                val peContext = try {
+                    peContextField?.get(peObj) as? Context
+                } catch (_: Exception) { null }
+                val detailLabel = str(peContext, R.string.view_details, "View details")
+                if (items != null && items.none { it?.toString() == detailLabel }) {
+                    val origListener = listenerField.get(peObj) as? DialogInterface.OnClickListener
+                    val workData = if (origListener != null) extractWorkFromListener(origListener) else null
+                    if (origListener != null && workData != null && isWorkItem(workData)) {
+                        val newItems = items + detailLabel
+                        itemsField.set(peObj, newItems)
+                        val idx = newItems.size - 1
+                        listenerField.set(peObj, DialogInterface.OnClickListener { dlg, which ->
+                            if (which == idx) showWorkDetailDialog(dlg, workData)
+                            else origListener.onClick(dlg, which)
+                        })
+                    }
+                }
+                chain.proceed()
+            }
+            Log.i(TAG, "WD(fb): hook installed (${teClass.name}.${createMethod.name})")
         } catch (e: Exception) {
             Log.e(TAG, "WD(fb) FAIL: ${e.message}", e)
         }
     }
 
     private fun installTrialFallback(cl: ClassLoader) {
-        findMethodDirect(cl, "su3", "q", 0)?.let {
-            hook(it).intercept { chain ->
-                val premium = isPremiumAccount()
-                if (!trialPremiumLogged) {
-                    trialPremiumLogged = true
-                    Log.i(TAG, "Trial: premium=$premium")
-                }
-                if (premium) chain.proceed() else 0L
-            }
-            deoptimize(it)
-            Log.i(TAG, "Trial(fb): su3.q()")
-        } ?: Log.e(TAG, "Trial FB FAILED")
-    }
-
-    private fun installAbTestFallback(cl: ClassLoader) {
-        findMethodDirect(cl, "pc3", "a", 0)?.let {
-            hook(it).intercept { true }; deoptimize(it); Log.i(TAG, "AB test(fb): pc3.a()")
-        } ?: Log.e(TAG, "AB test FB FAILED")
+        val m = findMethodDirect(cl, "su3", "q", 0)
+        if (m == null) {
+            Log.e(TAG, "Trial(fb) FAILED")
+            return
+        }
+        hookTrialMethod(m, "Trial(fb)")
     }
 
     // ================================================================
     // DexKit helpers
     // ================================================================
-
-    private fun findMethodByNumber(bridge: DexKitBridge, cl: ClassLoader,
-        num: Number, ret: String, pc: Int): Method? {
-        return bridge.findMethod {
-            matcher { addUsingNumber(num); this.returnType = ret; this.paramCount = pc }
-        }.firstOrNull()?.getMethodInstance(cl)
-    }
-
-    private fun findMethodByStr(bridge: DexKitBridge, cl: ClassLoader,
-        str: String, ret: String, pc: Int, mt: StringMatchType = StringMatchType.Equals): Method? {
-        return bridge.findMethod {
-            matcher { addUsingString(str, mt); this.returnType = ret; this.paramCount = pc }
-        }.firstOrNull()?.getMethodInstance(cl)
-    }
 
     private fun findMethodDirect(cl: ClassLoader, cls: String, name: String, pc: Int): Method? {
         return try { cl.loadClass(cls).declaredMethods.firstOrNull { it.name == name && it.parameterTypes.size == pc } }

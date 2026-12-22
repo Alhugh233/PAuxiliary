@@ -73,8 +73,8 @@
     <string name="settings_sidebar_desc">Open this page from the Pixiv sidebar.</string>
     <string name="settings_work_detail_title">Work detail dialog</string>
     <string name="settings_work_detail_desc">Add the work-info dialog entry to detail menus.</string>
-    <string name="settings_trial_title">Trial / AB bypass</string>
-    <string name="settings_trial_desc">Bypass trial and AB test restrictions.</string>
+    <string name="settings_trial_title">Trial bypass</string>
+    <string name="settings_trial_desc">The 7-day popular search trial never expires. Premium accounts keep Pixiv\'s original behavior.</string>
     <string name="settings_about_desc">Enhancements for Pixiv: PID search, cover badges, R18 blur and work detail helpers.</string>
     <string name="settings_about_tech">Built with libxposed, DexKit, Jetpack Compose and MMKV.</string>
     <string name="settings_version">Version %1$s</string>

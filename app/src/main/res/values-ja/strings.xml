@@ -72,8 +72,8 @@
     <string name="settings_sidebar_desc">Pixiv のサイドバーからこのページを開きます。</string>
     <string name="settings_work_detail_title">作品詳細ダイアログ</string>
     <string name="settings_work_detail_desc">詳細メニューに作品情報ダイアログを追加します。</string>
-    <string name="settings_trial_title">トライアル / AB 回避</string>
-    <string name="settings_trial_desc">トライアルと AB テストの制限を回避します。</string>
+    <string name="settings_trial_title">トライアル回避</string>
+    <string name="settings_trial_desc">人気順検索の 7 日間トライアルが期限切れになりません。プレミアムアカウントでは Pixiv 本来の動作を維持します。</string>
     <string name="settings_about_desc">Pixiv に PID 検索、カバーラベル、R18 ぼかし、作品詳細の拡張を追加します。</string>
     <string name="settings_about_tech">libxposed、DexKit、Jetpack Compose、MMKV で構築。</string>
     <string name="settings_version">バージョン %1$s</string>

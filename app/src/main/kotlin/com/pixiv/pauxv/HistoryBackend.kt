@@ -555,26 +555,16 @@ private fun buildNativeModels(
         val novelDtoName = "jp.pxv.android.data.common.remote.dto.PixivNovelApiModel"
         val illustDtoClass = Class.forName(illustDtoName, false, classLoader)
         val novelDtoClass = Class.forName(novelDtoName, false, classLoader)
-        val illustMapper = findMapperClass(
-            bridge,
-            classLoader,
-            illustDtoName,
-            "gk7"
-        )?.let { cls ->
-            graph?.let { g -> runCatching { providerValue(g, "Q2") }.getOrNull() }
-                ?.takeIf { cls.isInstance(it) }
-                ?: instantiate(cls)
-        } ?: error("Illust mapper unavailable")
-        val novelMapper = findMapperClass(
-            bridge,
-            classLoader,
-            novelDtoName,
-            "km7"
-        )?.let { cls ->
-            graph?.let { g -> runCatching { providerValue(g, "S2") }.getOrNull() }
-                ?.takeIf { cls.isInstance(it) }
-                ?: instantiate(cls)
-        } ?: error("Novel mapper unavailable")
+        val illustMapper = resolveMapper(
+            graph,
+            findMapperClass(bridge, classLoader, illustDtoName, "gk7"),
+            "Q2"
+        ) ?: error("Illust mapper unavailable")
+        val novelMapper = resolveMapper(
+            graph,
+            findMapperClass(bridge, classLoader, novelDtoName, "km7"),
+            "S2"
+        ) ?: error("Novel mapper unavailable")
         val fromJson = gson.javaClass.getMethod(
             "fromJson",
             String::class.java,
@@ -631,6 +621,51 @@ private fun buildNativeModels(
         }
     }.onFailure { Log.e(TAG, "History: native model build failed", it) }
         .getOrNull()
+}
+
+/**
+ * Resolve a mapper from the Hilt graph. The preferred field name is only a
+ * fast path; if obfuscation renames it, scan providers for one that returns
+ * the mapper class instead of constructing a fake instance.
+ */
+private fun resolveMapper(
+    graph: Any?,
+    mapperClass: Class<*>?,
+    preferredField: String
+): Any? {
+    if (mapperClass == null) return null
+    if (graph != null) {
+        runCatching { providerValue(graph, preferredField) }
+            .getOrNull()
+            ?.takeIf { mapperClass.isInstance(it) }
+            ?.let {
+                Log.i(TAG, "History: mapper ${mapperClass.name} via graph.$preferredField")
+                return it
+            }
+        findProviderValue(graph, mapperClass)?.let {
+            Log.i(TAG, "History: mapper ${mapperClass.name} via graph scan")
+            return it
+        }
+    }
+    return instantiate(mapperClass)
+}
+
+private fun findProviderValue(graph: Any, target: Class<*>): Any? {
+    var cls: Class<*>? = graph.javaClass
+    while (cls != null && cls != Any::class.java) {
+        for (field in cls.declaredFields) {
+            if (Modifier.isStatic(field.modifiers)) continue
+            field.isAccessible = true
+            val value = runCatching { field.get(graph) }.getOrNull() ?: continue
+            if (target.isInstance(value)) return value
+            val getter = runCatching { value.javaClass.getMethod("get") }.getOrNull()
+                ?: continue
+            val result = runCatching { getter.invoke(value) }.getOrNull() ?: continue
+            if (target.isInstance(result)) return result
+        }
+        cls = cls.superclass
+    }
+    return null
 }
 
 private fun hiltGraph(activity: Activity): Any? {

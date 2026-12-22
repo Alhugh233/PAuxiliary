@@ -135,19 +135,21 @@ internal object HistoryMmkv {
      * (6.208.0: ct0 — Long workId/userId, String viewName/data/contentType,
      * long createdAt).
      */
-    fun isHistoryModel(model: Any): Boolean {
-        val fields = model.javaClass.declaredFields
+    fun isHistoryModelClass(cls: Class<*>): Boolean {
+        val fields = cls.declaredFields
         fun type(name: String) = fields.firstOrNull { it.name == name }?.type
-        val looksLikeEntity = type("b") == java.lang.Long::class.java &&
+        return type("b") == java.lang.Long::class.java &&
             type("c") == java.lang.Long::class.java &&
             type("f") == String::class.java &&
             type("g") == java.lang.Long.TYPE
-        if (!looksLikeEntity) return false
+    }
+
+    fun isHistoryModel(model: Any): Boolean {
+        if (!isHistoryModelClass(model.javaClass)) return false
         // The Room binder handles several entities; keep the semantic marker
         // from Pixiv's data-class toString to avoid recording unrelated rows.
-        return model.javaClass.name == "ct0" ||
-            runCatching { model.toString().startsWith("BrowsingHistoryDbModel(") }
-                .getOrDefault(false)
+        return runCatching { model.toString().startsWith("BrowsingHistoryDbModel(") }
+            .getOrDefault(false)
     }
 
     fun record(context: Context?, moduleApk: String, model: Any) {

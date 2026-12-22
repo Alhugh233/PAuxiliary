@@ -26,7 +26,7 @@ The two top tabs only switch the data source: server history or local MMKV; the 
 - **Module settings** — Adds a "Module settings" entry to the sidebar and opens the module's own full-screen Compose Material 3 Expressive settings page with "Config" and "About" tabs:
   - Toggleable: cover badges, cover blur, detail preview blur, M3E dialogs, browsing history unlock
   - Adjustable: blur radius
-  - Always on: PID search, module settings entry, work details dialog, trial/AB bypass
+  - Always on: PID search, module settings entry, work details dialog, trial bypass
 
 - **Trend tag long-press** — Long-press a trend tag on the search page to open an action menu: search the tag, open an example work, or view work info. A normal tap keeps the original search behavior.
 
@@ -71,8 +71,7 @@ The two top tabs only switch the data source: server history or local MMKV; the 
 
 | Feature | Hook target | Detection |
 |---|---|---|
-| Trial days | `su3.q()` | DexKit: `86400000L` numeric search (the local preference key is not a DEX string) |
-| AB test | `pc3.a()` | DexKit: string `"] cannot be converted to a boolean."` |
+| Trial days | `su3.q()` | DexKit: `86400000L` number + `SharedPreferences.getLong` invoke + `long()` signature |
 | PID search | `SegmentedLayout` top bar on the main search page | Direct class name + DexKit fallback; hooks `setOnSelectSegmentListener`, appends a 4th segment and injects the PID page |
 | All-type PID search | `app-api.pixiv.net` App API | Uses the host's `AccountManager` `net.pixiv` token to query illust/novel/user/series |
 | Cover badges / cover blur | `ThumbnailView.d(bk7, boolean, Integer)`, ranking `fb4.a()` | DexKit locates the bind method and work model; falls back to `toString` if field reads fail |

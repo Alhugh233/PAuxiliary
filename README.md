@@ -26,7 +26,7 @@ PAuxiliary 是适用于 [Pixiv](https://play.google.com/store/apps/details?id=jp
 - **模块设置** — 侧边栏新增「模块设置」入口，打开模块自己的全屏 Compose Material 3 Expressive 设置页，包含「配置」和「关于」两个 Tab：
   - 可开关：封面特殊标签、封面模糊、详情预览模糊、M3E 弹窗、浏览记录解锁
   - 可调：模糊半径
-  - 始终开启：PID 搜索、模块设置入口、作品详情弹窗、试用/AB 绕过
+  - 始终开启：PID 搜索、模块设置入口、作品详情弹窗、试用绕过
 
 - **趋势标签长按** — 在搜索页长按趋势标签，弹出操作菜单：搜索该标签、跳转到示例作品、查看作品信息。普通点击仍保持原搜索行为。
 
@@ -71,8 +71,7 @@ PAuxiliary 是适用于 [Pixiv](https://play.google.com/store/apps/details?id=jp
 
 | 功能 | Hook 目标 | 搜索方式 |
 |---|---|---|
-| 试用天数 | `su3.q()` | DexKit: `86400000L` 数字搜索（本地偏好键名不是 DEX 字符串） |
-| AB 实验 | `pc3.a()` | DexKit: 字符串 `"] cannot be converted to a boolean."` |
+| 试用天数 | `su3.q()` | DexKit: `86400000L` 数字 + `SharedPreferences.getLong` 调用 + `long()` 方法签名多重条件 |
 | PID 查询 | 主搜索页 `SegmentedLayout` 顶栏 | 直接类名 + DexKit fallback；Hook `setOnSelectSegmentListener`，追加第 4 个分段并注入 PID 页面 |
 | 全类型 PID 搜索 | `app-api.pixiv.net` App API | 使用宿主 `AccountManager` 的 `net.pixiv` token 查询 illust/novel/user/series |
 | 封面标签 / 封面模糊 | `ThumbnailView.d(bk7, boolean, Integer)`、排行榜 `fb4.a()` | DexKit 定位 bind 方法与作品模型；字段读取失败时用 `toString` 兜底 |

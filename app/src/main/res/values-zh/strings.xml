@@ -72,8 +72,8 @@
     <string name="settings_sidebar_desc">从 Pixiv 侧边栏打开此页面。</string>
     <string name="settings_work_detail_title">作品详情弹窗</string>
     <string name="settings_work_detail_desc">在详情菜单中添加作品信息弹窗入口。</string>
-    <string name="settings_trial_title">试用 / AB 绕过</string>
-    <string name="settings_trial_desc">绕过试用和 AB 测试限制。</string>
+    <string name="settings_trial_title">试用绕过</string>
+    <string name="settings_trial_desc">热门度排序搜索的 7 天试用永不过期；高级版账号保留 Pixiv 原有逻辑。</string>
     <string name="settings_about_desc">为 Pixiv 提供 PID 搜索、封面标签、R18 模糊和作品详情增强。</string>
     <string name="settings_about_tech">基于 libxposed、DexKit、Jetpack Compose 与 MMKV 构建。</string>
     <string name="settings_version">版本 %1$s</string>

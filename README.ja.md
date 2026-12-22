@@ -26,7 +26,7 @@ PAuxiliary は [Pixiv](https://play.google.com/store/apps/details?id=jp.pxv.andr
 - **モジュール設定** — サイドバーに「モジュール設定」項目を追加し、モジュール独自の全画面 Compose Material 3 Expressive 設定ページを開きます。「設定」と「このモジュールについて」の 2 つのタブがあります：
   - 切り替え可能：カバーラベル、カバーぼかし、詳細プレビューぼかし、M3E ダイアログ、閲覧履歴の解放
   - 調整可能：ぼかし半径
-  - 常時有効：PID 検索、モジュール設定入口、作品詳細ダイアログ、トライアル/AB 回避
+  - 常時有効：PID 検索、モジュール設定入口、作品詳細ダイアログ、トライアル回避
 
 - **トレンドタグ長押し** — 検索ページでトレンドタグを長押しすると、操作メニューを表示します：タグを検索、サンプル作品を開く、作品情報を表示。通常のタップは元の検索動作を維持します。
 
@@ -71,8 +71,7 @@ PAuxiliary は [Pixiv](https://play.google.com/store/apps/details?id=jp.pxv.andr
 
 | 機能 | フック対象 | 検出方法 |
 |---|---|---|
-| トライアル日数 | `su3.q()` | DexKit：`86400000L` の数値検索（ローカル設定キーは DEX 文字列ではない） |
-| AB テスト | `pc3.a()` | DexKit：文字列 `"] cannot be converted to a boolean."` |
+| トライアル日数 | `su3.q()` | DexKit：`86400000L` の数値 + `SharedPreferences.getLong` 呼び出し + `long()` シグネチャ |
 | PID 検索 | メイン検索ページの `SegmentedLayout` 上部バー | 直接クラス名 + DexKit フォールバック；`setOnSelectSegmentListener` をフックし、4 番目のセグメントを追加して PID ページを注入 |
 | 全種類 PID 検索 | `app-api.pixiv.net` App API | ホストの `AccountManager` の `net.pixiv` トークンで illust/novel/user/series を検索 |
 | カバーラベル / カバーぼかし | `ThumbnailView.d(bk7, boolean, Integer)`、ランキング `fb4.a()` | DexKit で bind メソッドと作品モデルを特定；フィールド読み取り失敗時は `toString` にフォールバック |
