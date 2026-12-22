@@ -14,7 +14,7 @@ PAuxiliary 是适用于 [Pixiv](https://play.google.com/store/apps/details?id=jp
 
 - **浏览记录解锁** — 非高级版也可以打开 Pixiv 原生的浏览记录入口。默认开启，可在模块设置中关闭；列表内容仍取决于 Pixiv 服务端返回。
 
-- **本地浏览记录** — 浏览记录页顶部新增「Pixiv 官方 / 本地」切换。本地页复用 Pixiv 原生历史列表（原生历史 adapter 与原生 item 布局）；浏览记录写入 MMKV，作品元数据按需通过 App API 补全。非高级版默认进入本地页。
+- **本地浏览记录** — 浏览记录页顶部新增「Pixiv 官方 / 本地」切换。本地页复用 Pixiv 原生历史列表（原生历史 adapter 与原生 item 布局）；浏览记录写入 MMKV，作品元数据按需通过 App API 补全。本地模式支持长按单个作品「删除此记录」，并同步写入删除标记。非高级版默认进入本地页。
 两个顶栏只切换数据来源：服务端历史 / 本地 MMKV；列表 UI 仍然是 Pixiv 原生历史页。
 
 - **GitHub 云同步** — 模块设置中可配置 GitHub 仓库、分支、文件路径和 Token，把本地浏览记录双向合并到仓库内的 JSON 文件。支持手动同步、启动/打开浏览记录页/新增记录后自动同步、每 6 小时定时同步。Token 使用 Android Keystore 加密，仅保存在本机，不会写入同步内容。
@@ -91,7 +91,7 @@ PAuxiliary 是适用于 [Pixiv](https://play.google.com/store/apps/details?id=jp
 
 - 仓库需要事先创建，Token 需要 Contents 读写权限（经典 Token 勾选 `repo`，细粒度 Token 授予 Contents: Read and write）
 - 默认分支 `main`，默认文件 `pauxv/history-v1.json`
-- 合并规则：按 `contentType + workId` 去重，保留 `createdAt` 较新的记录，最多 300 条
+- 合并规则：按 `contentType + workId` 去重，保留 `createdAt` 较新的记录，最多 300 条；删除记录通过 tombstone 同步，避免远端复活
 - 远端文件存在但不是本模块归档时拒绝覆盖；上传使用远端 `sha` 做条件更新，冲突会重新拉取并再合并一次
 - Token 使用 Android Keystore AES-GCM 加密，保存在独立 prefs 中，不进入同步载荷
 

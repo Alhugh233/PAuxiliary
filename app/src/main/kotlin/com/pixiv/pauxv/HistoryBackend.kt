@@ -42,6 +42,14 @@ internal object HistoryBackendRegistry {
     fun reloadLocalHistory() {
         controller?.reloadLocal()
     }
+
+    fun canDeleteLocalHistory(activity: Activity, work: Any): Boolean {
+        return controller?.canDeleteLocal(activity, work) == true
+    }
+
+    fun deleteLocalHistoryWork(work: Any): Boolean {
+        return controller?.deleteLocalWork(work) == true
+    }
 }
 
 /**
@@ -105,6 +113,38 @@ internal class HistoryBackendController(
         localNovels.clear()
         Log.i(TAG, "History: reloading local models after cloud sync")
         if (local) ensureLocal()
+    }
+
+    fun canDeleteLocal(activity: Activity, work: Any): Boolean {
+        if (!local || activity !== this.activity) return false
+        val id = modelId(work) ?: return false
+        val novel = isNovelWork(work)
+        val models = if (novel) localNovels else localIllusts
+        return models.any { modelId(it) == id }
+    }
+
+    fun deleteLocalWork(work: Any): Boolean {
+        if (!local) return false
+        val id = modelId(work) ?: return false
+        val novel = isNovelWork(work)
+        if (!HistoryMmkv.remove(activity.applicationContext, moduleApk, id, novel)) return false
+        val models = if (novel) localNovels else localIllusts
+        models.removeAll { modelId(it) == id }
+        Log.i(TAG, "History: removed local record $id (novel=$novel)")
+        activity.runOnUiThread {
+            if (!activity.isFinishing && !activity.isDestroyed) applyLocal()
+        }
+        return true
+    }
+
+    private fun modelId(model: Any): Long? = runCatching {
+        (model.javaClass.getMethod("getId").invoke(model) as? Number)?.toLong()
+    }.getOrNull()
+
+    private fun isNovelWork(work: Any): Boolean {
+        novelModelType?.let { if (it.isInstance(work)) return true }
+        illustModelType?.let { if (it.isInstance(work)) return false }
+        return work.toString().startsWith("PixivNovel(")
     }
 
     fun onAdapterSet(view: View?, adapter: Any?): Any? {

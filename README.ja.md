@@ -14,7 +14,7 @@ PAuxiliary は [Pixiv](https://play.google.com/store/apps/details?id=jp.pxv.andr
 
 - **閲覧履歴の解放** — プレミアムでなくても Pixiv 標準の閲覧履歴入口を開けます。初期状態は有効で、モジュール設定から無効にできます。一覧の内容は Pixiv サーバーの応答に依存します。
 
-- **ローカル閲覧履歴** — 閲覧履歴ページ上部に「Pixiv / ローカル」の切り替えを追加します。ローカルタブは Pixiv 標準の履歴リスト（標準履歴 adapter と標準 item レイアウト）を再利用し、履歴は MMKV に保存、作品メタデータは必要に応じて App API から補完します。非プレミアムアカウントでは初期状態でローカルタブを表示します。
+- **ローカル閲覧履歴** — 閲覧履歴ページ上部に「Pixiv / ローカル」の切り替えを追加します。ローカルタブは Pixiv 標準の履歴リスト（標準履歴 adapter と標準 item レイアウト）を再利用し、履歴は MMKV に保存、作品メタデータは必要に応じて App API から補完します。ローカルモードでは作品を長押しすると「この履歴を削除」が表示され、削除用 tombstone も記録されます。非プレミアムアカウントでは初期状態でローカルタブを表示します。
 上部の 2 つのタブはデータソース（サーバー履歴 / ローカル MMKV）だけを切り替え、リスト UI は Pixiv 標準の閲覧履歴ページのままです。
 
 - **GitHub クラウド同期** — モジュール設定で GitHub リポジトリ、ブランチ、ファイルパス、Token を設定し、ローカル閲覧履歴をリポジトリ内の JSON ファイルと双方向マージします。手動同期、起動時/閲覧履歴ページを開いた時/新しい履歴の記録後の自動同期、6 時間ごとの定期同期に対応します。Token は Android Keystore で暗号化され、端末内にのみ保存され、同期内容には含まれません。
@@ -91,7 +91,7 @@ PAuxiliary は [Pixiv](https://play.google.com/store/apps/details?id=jp.pxv.andr
 
 - リポジトリは事前に作成してください。Token には Contents の読み書き権限が必要です（クラシック Token は `repo`、fine-grained Token は Contents: Read and write）
 - 既定のブランチは `main`、既定のファイルは `pauxv/history-v1.json`
-- マージ規則：`contentType + workId` で重複を排除し、`createdAt` が新しいレコードを優先、最大 300 件
+- マージ規則：`contentType + workId` で重複を排除し、`createdAt` が新しいレコードを優先、最大 300 件；削除は tombstone として同期し、リモートから復活しないようにします
 - リモートファイルが存在しても本モジュールのアーカイブでない場合は上書きしません。アップロードはリモートの `sha` による条件更新で、競合時は再取得して 1 回だけ再マージします
 - Token は Android Keystore AES-GCM で暗号化し、専用の prefs に保存します。同期データには含まれません
 

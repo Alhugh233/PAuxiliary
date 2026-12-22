@@ -2468,31 +2468,7 @@ class ModuleMain : XposedModule() {
                 hook(createMethod).intercept { chain ->
                     val teObj = chain.thisObject
                     val peObj = peField.get(teObj)
-                    @Suppress("UNCHECKED_CAST")
-                    val items = safeItems.get(peObj) as? Array<CharSequence>
-                    val peContext = try {
-                        peContextField?.get(peObj) as? Context
-                    } catch (_: Exception) { null }
-                    val detailLabel = str(peContext, R.string.view_details, "View details")
-
-                    if (items != null && items.none { it?.toString() == detailLabel }) {
-                        val origListener = safeListener.get(peObj) as? DialogInterface.OnClickListener
-                        val workData = if (origListener != null) extractWorkFromListener(origListener) else null
-
-                        // Do not touch unrelated list dialogs (profile edit, settings, ...).
-                        if (origListener != null && workData != null && isWorkItem(workData)) {
-                            val newItems = items + detailLabel
-                            safeItems.set(peObj, newItems)
-
-                            val detailIdx = newItems.size - 1
-                            safeListener.set(peObj, DialogInterface.OnClickListener { dlg, which ->
-                                if (which == detailIdx)
-                                    showWorkDetailDialog(dlg, workData)
-                                else
-                                    origListener.onClick(dlg, which)
-                            })
-                        }
-                    }
+                    injectWorkMenuExtras(peObj, safeItems, safeListener, peContextField)
                     chain.proceed()
                 }
             }
@@ -2560,6 +2536,68 @@ class ModuleMain : XposedModule() {
         java.lang.Double.TYPE -> "D"
         else -> if (t.isArray) "[" + typeToDescriptor(t.componentType)
                  else "L" + t.name.replace('.', '/') + ";"
+    }
+
+    /**
+     * Appends the work-info entry, and for local browsing history a
+     * "delete this record" entry, without changing any native menu options.
+     */
+    private fun injectWorkMenuExtras(
+        peObj: Any,
+        itemsField: Field,
+        listenerField: Field,
+        contextField: Field?
+    ) {
+        val items = itemsField.get(peObj) as? Array<CharSequence> ?: return
+        val origListener = listenerField.get(peObj) as? DialogInterface.OnClickListener ?: return
+        val workData = extractWorkFromListener(origListener) ?: return
+        if (!isWorkItem(workData)) return
+
+        val peContext = try {
+            contextField?.get(peObj) as? Context
+        } catch (_: Exception) {
+            null
+        }
+        val detailLabel = str(peContext, R.string.view_details, "View details")
+        val activity = peContext?.findActivity()
+        val canDelete = activity != null &&
+            HistoryBackendRegistry.canDeleteLocalHistory(activity, workData)
+        val deleteLabel = if (canDelete) {
+            str(peContext, R.string.history_delete_record, "Delete this record")
+        } else {
+            null
+        }
+
+        val newItems = items.toMutableList()
+        var detailIdx = newItems.indexOfFirst { it?.toString() == detailLabel }
+        if (detailIdx < 0) {
+            newItems.add(detailLabel)
+            detailIdx = newItems.size - 1
+        }
+        var deleteIdx = -1
+        if (deleteLabel != null) {
+            deleteIdx = newItems.indexOfFirst { it?.toString() == deleteLabel }
+            if (deleteIdx < 0) {
+                newItems.add(deleteLabel)
+                deleteIdx = newItems.size - 1
+            }
+        }
+        if (newItems.size == items.size) return
+
+        itemsField.set(peObj, newItems.toTypedArray())
+        listenerField.set(peObj, DialogInterface.OnClickListener { dlg, which ->
+            when {
+                which == detailIdx -> showWorkDetailDialog(dlg, workData)
+                deleteIdx >= 0 && which == deleteIdx -> {
+                    if (HistoryBackendRegistry.deleteLocalHistoryWork(workData)) {
+                        activity?.let {
+                            toast(it, str(it, R.string.history_deleted, "Deleted"))
+                        }
+                    }
+                }
+                else -> origListener.onClick(dlg, which)
+            }
+        })
     }
 
     private fun extractWorkFromListener(listener: DialogInterface.OnClickListener): Any? {
@@ -3239,25 +3277,7 @@ class ModuleMain : XposedModule() {
             hook(createMethod).intercept { chain ->
                 val teObj = chain.thisObject
                 val peObj = peField.get(teObj)
-                @Suppress("UNCHECKED_CAST")
-                val items = itemsField.get(peObj) as? Array<CharSequence>
-                val peContext = try {
-                    peContextField?.get(peObj) as? Context
-                } catch (_: Exception) { null }
-                val detailLabel = str(peContext, R.string.view_details, "View details")
-                if (items != null && items.none { it?.toString() == detailLabel }) {
-                    val origListener = listenerField.get(peObj) as? DialogInterface.OnClickListener
-                    val workData = if (origListener != null) extractWorkFromListener(origListener) else null
-                    if (origListener != null && workData != null && isWorkItem(workData)) {
-                        val newItems = items + detailLabel
-                        itemsField.set(peObj, newItems)
-                        val idx = newItems.size - 1
-                        listenerField.set(peObj, DialogInterface.OnClickListener { dlg, which ->
-                            if (which == idx) showWorkDetailDialog(dlg, workData)
-                            else origListener.onClick(dlg, which)
-                        })
-                    }
-                }
+                injectWorkMenuExtras(peObj, itemsField, listenerField, peContextField)
                 chain.proceed()
             }
             Log.i(TAG, "WD(fb): hook installed (${teClass.name}.${createMethod.name})")

@@ -114,4 +114,6 @@
     <string name="settings_cloud_never">未同期</string>
     <string name="settings_cloud_last_sync">前回の同期：%1$s</string>
     <string name="settings_cloud_token_save_failed">Token を安全に保存できませんでした</string>
+    <string name="history_delete_record">この履歴を削除</string>
+    <string name="history_deleted">履歴を削除しました</string>
 </resources>

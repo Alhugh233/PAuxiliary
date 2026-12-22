@@ -14,7 +14,7 @@ PAuxiliary is an LSPosed helper module for [Pixiv](https://play.google.com/store
 
 - **Browsing history unlock** — Non-premium accounts can open Pixiv's original browsing history entry. Enabled by default; can be disabled in module settings. The list itself still depends on Pixiv's server response.
 
-- **Local browsing history** — Adds a "Pixiv / Local" switch at the top of the browsing history page. The local tab reuses Pixiv's native history list (native history adapter and native item layouts); records are written to MMKV and metadata is filled from the app API on demand. Non-premium accounts open the local tab by default.
+- **Local browsing history** — Adds a "Pixiv / Local" switch at the top of the browsing history page. The local tab reuses Pixiv's native history list (native history adapter and native item layouts); records are written to MMKV and metadata is filled from the app API on demand. Long-pressing a work in local mode offers "Delete this record" and records a deletion tombstone. Non-premium accounts open the local tab by default.
 The two top tabs only switch the data source: server history or local MMKV; the list UI remains Pixiv's native history page.
 
 - **GitHub cloud sync** — Configure a GitHub repository, branch, file path and token in module settings to merge local browsing history into a JSON file in that repository. Supports manual sync, auto sync on startup/history page open/new records, and a 6-hour periodic sync. The token is encrypted with Android Keystore and never included in the uploaded data.
@@ -91,7 +91,7 @@ Named classes are preferred when available. For obfuscated classes, DexKit bytec
 
 - Create the repository first. The token needs Contents read/write access (classic token: `repo`; fine-grained token: Contents: Read and write)
 - Default branch `main`, default file `pauxv/history-v1.json`
-- Merge rule: deduplicate by `contentType + workId`, keep the newer `createdAt`, at most 300 entries
+- Merge rule: deduplicate by `contentType + workId`, keep the newer `createdAt`, at most 300 entries; deletions are synced as tombstones so remote entries are not resurrected
 - If the remote file exists but is not a PAuxiliary archive, it is not overwritten. Uploads use the remote `sha` for conditional updates and re-fetch/re-merge once on conflict
 - The token is encrypted with Android Keystore AES-GCM in a separate preferences file and never enters the sync payload
 

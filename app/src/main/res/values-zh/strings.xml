@@ -114,4 +114,6 @@
     <string name="settings_cloud_never">从未同步</string>
     <string name="settings_cloud_last_sync">上次同步：%1$s</string>
     <string name="settings_cloud_token_save_failed">Token 无法安全保存</string>
+    <string name="history_delete_record">删除此记录</string>
+    <string name="history_deleted">已删除记录</string>
 </resources>

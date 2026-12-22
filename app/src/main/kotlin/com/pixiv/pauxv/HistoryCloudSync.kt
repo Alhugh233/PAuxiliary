@@ -163,16 +163,22 @@ internal object HistoryCloudSync {
         val path = ModulePrefs.cloudPath(context)
         val client = GitHubClient(token)
         val local = HistoryMmkv.load(context, moduleApk).take(MAX_CLOUD_ENTRIES)
+        val localDeleted = HistoryMmkv.tombstones(context, moduleApk)
+        val emptyArchive = Archive(emptyList<LocalHistoryEntry>(), emptyMap<String, Long>())
 
         var remote = client.get(ownerRepo, path, branch)
-        var merged = merge(local, remote?.let { parseArchive(it.content) } ?: emptyList())
+        var merged = merge(
+            local,
+            localDeleted,
+            remote?.let { parseArchive(it.content) } ?: emptyArchive
+        )
         var remoteSha = remote?.sha
         var attempts = 0
 
         // Only write when the local side contributes something. A pull-only
         // sync (downloaded > 0, uploaded == 0) must not create a commit.
         while (merged.uploaded > 0) {
-            val payload = archiveJson(context, merged.entries)
+            val payload = archiveJson(context, merged.entries, merged.deleted)
             try {
                 remoteSha = client.put(ownerRepo, path, branch, payload, remoteSha)
                 break
@@ -180,7 +186,11 @@ internal object HistoryCloudSync {
                 if (attempts++ >= 1) throw conflict
                 Log.i(TAG, "Cloud: remote changed, re-merging")
                 remote = client.get(ownerRepo, path, branch)
-                merged = merge(local, remote?.let { parseArchive(it.content) } ?: emptyList())
+                merged = merge(
+                    local,
+                    localDeleted,
+                    remote?.let { parseArchive(it.content) } ?: emptyArchive
+                )
                 remoteSha = remote?.sha
             }
         }
@@ -192,8 +202,18 @@ internal object HistoryCloudSync {
             // Re-read before writing so history recorded while the request was
             // in flight is not lost.
             val latestLocal = HistoryMmkv.load(context, moduleApk)
-            val finalEntries = merge(latestLocal, merged.entries).entries
-            HistoryMmkv.replaceAll(context, moduleApk, finalEntries)
+            val latestDeleted = HistoryMmkv.tombstones(context, moduleApk)
+            val finalMerge = merge(
+                latestLocal,
+                latestDeleted,
+                Archive(merged.entries, merged.deleted)
+            )
+            HistoryMmkv.replaceAll(
+                context,
+                moduleApk,
+                finalMerge.entries,
+                finalMerge.deleted
+            )
             mainHandler.post { HistoryBackendRegistry.reloadLocalHistory() }
         }
         return CloudSyncResult(
@@ -248,27 +268,76 @@ internal object HistoryCloudSync {
         }
     }
 
+    private data class Archive(
+        val entries: List<LocalHistoryEntry>,
+        val deleted: Map<String, Long>
+    )
+
     private data class MergeResult(
         val entries: List<LocalHistoryEntry>,
+        val deleted: Map<String, Long>,
         val uploaded: Int,
         val downloaded: Int
     )
 
     private fun merge(
         local: List<LocalHistoryEntry>,
-        remote: List<LocalHistoryEntry>
+        localDeleted: Map<String, Long>,
+        archive: Archive
+    ): MergeResult = merge(local, localDeleted, archive.entries, archive.deleted)
+
+    private fun merge(
+        local: List<LocalHistoryEntry>,
+        localDeleted: Map<String, Long>,
+        remote: List<LocalHistoryEntry>,
+        remoteDeleted: Map<String, Long>
     ): MergeResult {
-        val localMap = local.associateBy { key(it) }
-        val remoteMap = remote.associateBy { key(it) }
-        val merged = ArrayList<LocalHistoryEntry>(localMap.size + remoteMap.size)
+        val mergedDeleted = HashMap<String, Long>()
         var uploaded = 0
         var downloaded = 0
+        val deletedKeys = LinkedHashSet<String>()
+        deletedKeys.addAll(localDeleted.keys)
+        deletedKeys.addAll(remoteDeleted.keys)
+        for (key in deletedKeys) {
+            val left = localDeleted[key]
+            val right = remoteDeleted[key]
+            when {
+                left != null && right == null -> {
+                    mergedDeleted[key] = left
+                    uploaded++
+                }
+                right != null && left == null -> {
+                    mergedDeleted[key] = right
+                    downloaded++
+                }
+                left != null && right != null -> {
+                    if (left > right) {
+                        mergedDeleted[key] = left
+                        uploaded++
+                    } else if (right > left) {
+                        mergedDeleted[key] = right
+                        downloaded++
+                    } else {
+                        mergedDeleted[key] = left
+                    }
+                }
+            }
+        }
+
+        fun tombstoned(entry: LocalHistoryEntry): Boolean {
+            val deletedAt = mergedDeleted[key(entry)] ?: return false
+            return deletedAt >= entry.createdAt
+        }
+
+        val localMap = local.filterNot(::tombstoned).associateBy { key(it) }
+        val remoteMap = remote.filterNot(::tombstoned).associateBy { key(it) }
+        val merged = ArrayList<LocalHistoryEntry>(localMap.size + remoteMap.size)
         val keys = LinkedHashSet<String>()
         keys.addAll(localMap.keys)
         keys.addAll(remoteMap.keys)
-        for (key in keys) {
-            val left = localMap[key]
-            val right = remoteMap[key]
+        for (entryKey in keys) {
+            val left = localMap[entryKey]
+            val right = remoteMap[entryKey]
             when {
                 left == null && right != null -> {
                     merged += right
@@ -292,7 +361,12 @@ internal object HistoryCloudSync {
             }
         }
         merged.sortWith(compareByDescending { it.createdAt })
-        return MergeResult(merged.take(MAX_CLOUD_ENTRIES), uploaded, downloaded)
+        return MergeResult(
+            merged.take(MAX_CLOUD_ENTRIES),
+            mergedDeleted,
+            uploaded,
+            downloaded
+        )
     }
 
     private fun key(entry: LocalHistoryEntry): String =
@@ -302,7 +376,11 @@ internal object HistoryCloudSync {
         return (entry.viewName?.length ?: 0) + (entry.viewData?.length ?: 0)
     }
 
-    private fun archiveJson(context: Context, entries: List<LocalHistoryEntry>): String {
+    private fun archiveJson(
+        context: Context,
+        entries: List<LocalHistoryEntry>,
+        deleted: Map<String, Long>
+    ): String {
         val root = JSONObject()
             .put("app", ARCHIVE_APP)
             .put("schema", ARCHIVE_SCHEMA)
@@ -321,33 +399,48 @@ internal object HistoryCloudSync {
             )
         }
         root.put("entries", array)
+        if (deleted.isNotEmpty()) {
+            val deletedObject = JSONObject()
+            for ((key, value) in deleted) deletedObject.put(key, value)
+            root.put("deleted", deletedObject)
+        }
         return root.toString()
     }
 
-    private fun parseArchive(text: String): List<LocalHistoryEntry> {
-        if (text.isBlank()) return emptyList()
+    private fun parseArchive(text: String): Archive {
+        if (text.isBlank()) return Archive(emptyList(), emptyMap())
         val root = runCatching { JSONObject(text) }.getOrNull()
             ?: throw RemoteInvalidException()
         if (root.optString("app") != ARCHIVE_APP) throw RemoteInvalidException()
         val schema = root.optInt("schema", 0)
         if (schema <= 0 || schema > ARCHIVE_SCHEMA) throw RemoteInvalidException()
-        val array = root.optJSONArray("entries") ?: return emptyList()
-        val entries = ArrayList<LocalHistoryEntry>(array.length())
-        for (index in 0 until array.length()) {
-            val obj = array.optJSONObject(index) ?: continue
-            val workId = obj.optLong("workId")
-            val contentType = obj.optString("contentType")
-            if (workId <= 0L || contentType.isBlank()) continue
-            entries += LocalHistoryEntry(
-                workId = workId,
-                userId = obj.optLong("userId"),
-                viewName = obj.optString("viewName").takeIf { it.isNotEmpty() },
-                viewData = obj.optString("data").takeIf { it.isNotEmpty() },
-                contentType = contentType,
-                createdAt = obj.optLong("createdAt")
-            )
+        val entries = ArrayList<LocalHistoryEntry>()
+        root.optJSONArray("entries")?.let { array ->
+            for (index in 0 until array.length()) {
+                val obj = array.optJSONObject(index) ?: continue
+                val workId = obj.optLong("workId")
+                val contentType = obj.optString("contentType")
+                if (workId <= 0L || contentType.isBlank()) continue
+                entries += LocalHistoryEntry(
+                    workId = workId,
+                    userId = obj.optLong("userId"),
+                    viewName = obj.optString("viewName").takeIf { it.isNotEmpty() },
+                    viewData = obj.optString("data").takeIf { it.isNotEmpty() },
+                    contentType = contentType,
+                    createdAt = obj.optLong("createdAt")
+                )
+            }
         }
-        return entries
+        val deleted = HashMap<String, Long>()
+        root.optJSONObject("deleted")?.let { obj ->
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val value = obj.optLong(key)
+                if (value > 0L) deleted[key] = value
+            }
+        }
+        return Archive(entries, deleted)
     }
 }
 

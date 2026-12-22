@@ -115,4 +115,6 @@
     <string name="settings_cloud_never">Never synced</string>
     <string name="settings_cloud_last_sync">Last sync: %1$s</string>
     <string name="settings_cloud_token_save_failed">Couldn\'t store the token securely</string>
+    <string name="history_delete_record">Delete this record</string>
+    <string name="history_deleted">Record deleted</string>
 </resources>
