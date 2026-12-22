@@ -71,22 +71,22 @@ PAuxiliary は [Pixiv](https://play.google.com/store/apps/details?id=jp.pxv.andr
 
 | 機能 | フック対象 | 検出方法 |
 |---|---|---|
-| トライアル日数 | `e9b.q()` | DexKit：`86400000L` の数値検索（ローカル設定キーは DEX 文字列ではない） |
-| AB テスト | `m83.a()` | DexKit：文字列 `"] cannot be converted to a boolean."` |
+| トライアル日数 | `su3.q()` | DexKit：`86400000L` の数値検索（ローカル設定キーは DEX 文字列ではない） |
+| AB テスト | `pc3.a()` | DexKit：文字列 `"] cannot be converted to a boolean."` |
 | PID 検索 | メイン検索ページの `SegmentedLayout` 上部バー | 直接クラス名 + DexKit フォールバック；`setOnSelectSegmentListener` をフックし、4 番目のセグメントを追加して PID ページを注入 |
 | 全種類 PID 検索 | `app-api.pixiv.net` App API | ホストの `AccountManager` の `net.pixiv` トークンで illust/novel/user/series を検索 |
-| カバーラベル / カバーぼかし | `ThumbnailView.d(ce7, boolean, Integer)`、ランキング `d74.a()` | DexKit で bind メソッドと作品モデルを特定；フィールド読み取り失敗時は `toString` にフォールバック |
+| カバーラベル / カバーぼかし | `ThumbnailView.d(bk7, boolean, Integer)`、ランキング `fb4.a()` | DexKit で bind メソッドと作品モデルを特定；フィールド読み取り失敗時は `toString` にフォールバック |
 | 詳細プレビューぼかし | `DetailImageViewHolder.bind`、`DetailUgoiraViewHolder.bind` | 直接クラス名；作品モデルの `xRestrict` を読み、プレビュー View にぼかしを適用 |
 | トレンドタグ長押し | 検索ページのトレンドタグクリックコールバック | DexKit の `"TrendTag(tag="` / `"SearchIllustAtTrendTag"` でデータクラスとコールバックを特定；`AbstractComposeView` をフックして長押しを判定 |
-| M3E ダイアログ | `ne.create()` / `oe.show()` | DexKit で `ne`/`je`/`oe` を特定；`create()` でタイトル、本文、ボタン、メニュー項目を読み取り、`show()` 時に Compose M3E ダイアログへ置き換え |
-| 閲覧履歴の解放 | サイドバーのナビゲーション項目クリック | `n86.n(MenuItem)` を特定；非プレミアムかつスイッチが有効なら `BrowsingHistoryActivity` を直接起動 |
+| M3E ダイアログ | Dialog builder `create()` / `show()` | DexKit でパラメータクラス・builder・Dialog クラスを特定；`create()` でタイトル、本文、ボタン、メニュー項目を読み取り、`show()` 時に Compose M3E ダイアログへ置き換え |
+| 閲覧履歴の解放 | サイドバーのナビゲーション項目クリック | `ef6.p(MenuItem)` を特定；非プレミアムかつスイッチが有効なら `BrowsingHistoryActivity` を直接起動 |
 | ローカル閲覧履歴 | `BrowsingHistoryActivity` 閲覧履歴ページ | `onCreate` で Compose M3E の切り替えを注入；ローカルモードは宿主の標準履歴 adapter を再利用し、履歴を MMKV に統合、App API 経由で Pixiv 標準のイラスト/小説モデルに変換 |
 | GitHub クラウド同期 | `api.github.com` Contents API | GET/PUT と `sha` による条件更新；取得→`contentType+workId` でマージ→アップロード；競合時は再取得して再試行；Token は Android Keystore に保存 |
 | モジュール設定 | `MainActivity` サイドバー | `NavigationView` を探し、メニュー項目を追加して全画面 Compose Dialog を開く |
 | 表示設定 | `MainActivity` サイドバー | `NavigationView` を探し、メニュー項目を追加して Web 設定を開く |
 | 詳細を表示 | ダイアログ builder の `create()` | DexKit：`"layout_inflater"` → builder パラメータクラス → `addInvoke` → builder → `create()` |
 
-特定できるクラスは直接クラス名を優先します。難読化クラスは DexKit のバイトコード検索を優先し、失敗時は 6.206.0 の直接クラス名/フィールド名にフォールバックします。
+特定できるクラスは直接クラス名を優先します。難読化クラスは DexKit のバイトコード検索を優先し、失敗時は 6.208.0 の直接クラス名/フィールド名にフォールバックします。
 
 ### GitHub クラウド同期
 
@@ -119,7 +119,7 @@ CI は `assembleRelease` でビルドし、未圧縮の APK を直接アップ�
 
 ### 対応バージョン
 
-- Pixiv: **6.206.0** を基準に開発・テスト。難読化クラス/フィールドが変わった場合は DexKit で特定
+- Pixiv: **6.208.0** を基準に開発・テスト。難読化クラス/フィールドが変わった場合は DexKit で特定
 - Android: **9.0+**（API 28+）。実際の GPU ぼかしには Android 12+（API 31+）が必要
 - LSPosed API: **102**
 - ローカル履歴は MMKV 2.x を使用するため、64 ビットの Pixiv プロセスが必要です。32 ビットの場合は旧 SQLite の記録にフォールバックします。

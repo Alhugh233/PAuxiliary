@@ -71,22 +71,22 @@ PAuxiliary 是适用于 [Pixiv](https://play.google.com/store/apps/details?id=jp
 
 | 功能 | Hook 目标 | 搜索方式 |
 |---|---|---|
-| 试用天数 | `e9b.q()` | DexKit: `86400000L` 数字搜索（本地偏好键名不是 DEX 字符串） |
-| AB 实验 | `m83.a()` | DexKit: 字符串 `"] cannot be converted to a boolean."` |
+| 试用天数 | `su3.q()` | DexKit: `86400000L` 数字搜索（本地偏好键名不是 DEX 字符串） |
+| AB 实验 | `pc3.a()` | DexKit: 字符串 `"] cannot be converted to a boolean."` |
 | PID 查询 | 主搜索页 `SegmentedLayout` 顶栏 | 直接类名 + DexKit fallback；Hook `setOnSelectSegmentListener`，追加第 4 个分段并注入 PID 页面 |
 | 全类型 PID 搜索 | `app-api.pixiv.net` App API | 使用宿主 `AccountManager` 的 `net.pixiv` token 查询 illust/novel/user/series |
-| 封面标签 / 封面模糊 | `ThumbnailView.d(ce7, boolean, Integer)`、排行榜 `d74.a()` | DexKit 定位 bind 方法与作品模型；字段读取失败时用 `toString` 兜底 |
+| 封面标签 / 封面模糊 | `ThumbnailView.d(bk7, boolean, Integer)`、排行榜 `fb4.a()` | DexKit 定位 bind 方法与作品模型；字段读取失败时用 `toString` 兜底 |
 | 详情预览模糊 | `DetailImageViewHolder.bind`、`DetailUgoiraViewHolder.bind` | 直接类名；读取作品模型 `xRestrict` 后对预览 View 应用模糊 |
 | 趋势标签长按 | 搜索页趋势标签点击回调 | DexKit 用 `"TrendTag(tag="` / `"SearchIllustAtTrendTag"` 定位数据类与回调；Hook `AbstractComposeView` 判断长按 |
-| M3E 弹窗 | `ne.create()` / `oe.show()` | DexKit 定位 `ne`/`je`/`oe`；`create()` 读取标题、正文、按钮和菜单项，`show()` 时替换为 Compose M3E 弹窗 |
-| 浏览记录解锁 | 侧边栏导航 item 点击 | 定位 `n86.n(MenuItem)`；非 Premium 且开关开启时直接启动 `BrowsingHistoryActivity` |
+| M3E 弹窗 | Dialog builder `create()` / `show()` | DexKit 定位参数类、builder 和 Dialog 类；`create()` 读取标题、正文、按钮和菜单项，`show()` 时替换为 Compose M3E 弹窗 |
+| 浏览记录解锁 | 侧边栏导航 item 点击 | 定位 `ef6.p(MenuItem)`；非 Premium 且开关开启时直接启动 `BrowsingHistoryActivity` |
 | 本地浏览记录 | `BrowsingHistoryActivity` 浏览记录页 | Hook `onCreate` 注入 Compose M3E 双段切换；本地模式直接复用宿主原生历史 adapter，记录合并进 MMKV，并通过 App API 映射为 Pixiv 原生插画/小说模型 |
 | GitHub 云同步 | `api.github.com` Contents API | GET/PUT + `sha` 条件更新；拉取→按 `contentType+workId` 合并→上传；冲突重新拉取重试；Token 存 Android Keystore |
 | 模块设置 | `MainActivity` 侧边栏 | 查找 `NavigationView`，添加菜单项并打开 Compose 全屏 Dialog |
 | 显示设置 | `MainActivity` 侧边栏 | 查找 `NavigationView`，添加菜单项并打开网页设置 |
 | 查看详情 | 对话框 builder 的 `create()` | DexKit: `"layout_inflater"` → builder 参数类 → `addInvoke` → builder → `create()` |
 
-可定位的类优先使用直接类名；混淆类优先使用 DexKit 字节码搜索，失败后回退到 6.206.0 的直接类名/字段。
+可定位的类优先使用直接类名；混淆类优先使用 DexKit 字节码搜索，失败后回退到 6.208.0 的直接类名/字段。
 
 ### GitHub 云同步
 
@@ -119,7 +119,7 @@ CI 使用 `assembleRelease` 构建，并直接上传未压缩的 APK。
 
 ### 支持版本
 
-- Pixiv: 基于 **6.206.0** 开发与测试；混淆类/字段变化时依赖 DexKit 定位
+- Pixiv: 基于 **6.208.0** 开发与测试；混淆类/字段变化时依赖 DexKit 定位
 - Android: **9.0+**（API 28+）；真正的 GPU 模糊需要 Android 12+（API 31+）
 - LSPosed API: **102**
 - 本地历史使用 MMKV 2.x；需要 64 位 Pixiv 进程，32 位进程会回退读取旧 SQLite 记录。

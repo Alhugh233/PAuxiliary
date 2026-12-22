@@ -114,7 +114,7 @@ internal object HistoryMmkv {
     }
 
     /**
-     * Mirror a host local-history model (6.206.0: pq0) without depending on
+     * Mirror a host local-history model (6.208.0: ct0) without depending on
      * its class from the module. Field names b..g are stable for that build.
      */
     /** Replaces the stored list after a cloud merge. */
@@ -132,7 +132,7 @@ internal object HistoryMmkv {
 
     /**
      * True when the object looks like Pixiv's BROWSING_HISTORY entity
-     * (6.206.0: pq0 — Long workId/userId, String viewName/data/contentType,
+     * (6.208.0: ct0 — Long workId/userId, String viewName/data/contentType,
      * long createdAt).
      */
     fun isHistoryModel(model: Any): Boolean {
@@ -145,7 +145,7 @@ internal object HistoryMmkv {
         if (!looksLikeEntity) return false
         // The Room binder handles several entities; keep the semantic marker
         // from Pixiv's data-class toString to avoid recording unrelated rows.
-        return model.javaClass.name == "defpackage.pq0" ||
+        return model.javaClass.name == "ct0" ||
             runCatching { model.toString().startsWith("BrowsingHistoryDbModel(") }
                 .getOrDefault(false)
     }

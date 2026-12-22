@@ -262,20 +262,26 @@ internal class HistoryBackendController(
 
     /** The adapter's screen-type enum, e.g. BROWSING_HISTORY_ILLUST_MANGA. */
     private fun historyScreenEnum(adapter: Any): Enum<*>? {
+        var fallback: Enum<*>? = null
         var cls: Class<*>? = adapter.javaClass
         while (cls != null && cls != Any::class.java) {
             for (field in cls.declaredFields) {
                 if (Modifier.isStatic(field.modifiers)) continue
                 field.isAccessible = true
                 val value = runCatching { field.get(adapter) }.getOrNull() as? Enum<*> ?: continue
-                if (value.name.contains("BROWSING_HISTORY")) return value
-                // p84 is also used by collection screens (COLLECTION_*) and
-                // the illust detail pager. Those are not history lists.
                 if (value.name.contains("COLLECTION")) return null
+                if (value.name.contains("BROWSING_HISTORY")) {
+                    // Prefer the screen enum (ILLUST_MANGA / NOVEL) over other
+                    // BROWSING_HISTORY_* enum fields.
+                    if (value.name.contains("ILLUST") || value.name.contains("NOVEL")) {
+                        return value
+                    }
+                    if (fallback == null) fallback = value
+                }
             }
             cls = cls.superclass
         }
-        return null
+        return fallback
     }
 
     private fun isNovelAdapter(adapter: Any): Boolean {
@@ -302,7 +308,7 @@ internal class HistoryBackendController(
             candidates.firstOrNull { genericArgument(it) == type }
         }
         val method = byModel ?: when {
-            // 6.206.0 uses f()/i(); older builds used a()/e().
+            // 6.208.0/6.206.0 use f()/i(); older builds used a()/e().
             novel -> candidates.firstOrNull { it.name == "i" }
                 ?: candidates.firstOrNull { it.name == "e" }
                 ?: candidates.getOrNull(1)
@@ -407,7 +413,7 @@ private fun collectionInsertMethods(cls: Class<*>): List<Method> {
 
 private fun isHistoryAdapter(adapter: Any): Boolean {
     if (collectionInsertMethods(adapter.javaClass).size < 2) return false
-    // p84 is shared by history, collection and detail-pager screens, so the
+    // kb4 is shared by history, collection and detail-pager screens, so the
     // screen enum must say BROWSING_HISTORY rather than COLLECTION_*/ILLUST_*.
     return hasBrowsingHistoryEnum(adapter)
 }
@@ -553,21 +559,21 @@ private fun buildNativeModels(
             bridge,
             classLoader,
             illustDtoName,
-            "defpackage.uf7"
-        )?.let {
-            instantiate(it) ?: graph?.let { g ->
-                runCatching { providerValue(g, "Q2") }.getOrNull()
-            }
+            "gk7"
+        )?.let { cls ->
+            graph?.let { g -> runCatching { providerValue(g, "Q2") }.getOrNull() }
+                ?.takeIf { cls.isInstance(it) }
+                ?: instantiate(cls)
         } ?: error("Illust mapper unavailable")
         val novelMapper = findMapperClass(
             bridge,
             classLoader,
             novelDtoName,
-            "defpackage.yh7"
-        )?.let {
-            instantiate(it) ?: graph?.let { g ->
-                runCatching { providerValue(g, "S2") }.getOrNull()
-            }
+            "km7"
+        )?.let { cls ->
+            graph?.let { g -> runCatching { providerValue(g, "S2") }.getOrNull() }
+                ?.takeIf { cls.isInstance(it) }
+                ?: instantiate(cls)
         } ?: error("Novel mapper unavailable")
         val fromJson = gson.javaClass.getMethod(
             "fromJson",

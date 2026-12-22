@@ -77,8 +77,8 @@ class ModuleMain : XposedModule() {
             "jp.pxv.android.feature.search.searchresult.SearchResultActivity"
         private const val THUMBNAIL_VIEW =
             "jp.pxv.android.feature.commonlist.view.ThumbnailView"
-        private const val ILLUST_MODEL = "ce7"
-        private const val RANKING_ITEM = "d74"
+        private const val ILLUST_MODEL = "bk7"
+        private const val RANKING_ITEM = "fb4"
         private const val ILLUST_CARD_ITEM_VIEW =
             "jp.pxv.android.feature.ranking.common.IllustCardItemView"
         private const val DETAIL_IMAGE_HOLDER =
@@ -185,7 +185,7 @@ class ModuleMain : XposedModule() {
     )
 
     private fun findSegmentClass(classLoader: ClassLoader, bridge: DexKitBridge?): Class<*>? {
-        // SegmentedLayout is unobfuscated in 6.206.0; DexKit is the safety net.
+        // SegmentedLayout is unobfuscated in 6.208.0; DexKit is the safety net.
         try {
             return classLoader.loadClass(SEARCH_SEGMENT_CLASS)
         } catch (e: Throwable) {
@@ -2103,7 +2103,7 @@ class ModuleMain : XposedModule() {
             }
             if (hasItems && hasListener) return cls
         }
-        return null
+        return runCatching { classLoader.loadClass("we") }.getOrNull()
     }
 
     private fun findDialogBuilderClass(
@@ -2125,7 +2125,7 @@ class ModuleMain : XposedModule() {
                 if (cls.declaredFields.any { it.type == paramsClass }) return cls
             }
         }
-        return runCatching { classLoader.loadClass("ne") }.getOrNull()
+        return runCatching { classLoader.loadClass("af") }.getOrNull()
     }
 
     private fun readDialogSpec(
@@ -2482,7 +2482,7 @@ class ModuleMain : XposedModule() {
     /**
      * Find the class that owns a pe-typed field (i.e., te class).
      * Strategy 1: search for methods that invoke pe's constructor via addInvoke.
-     * Strategy 2: fall back to direct class name "te" (current version).
+     * Strategy 2: fall back to the 6.208.0 builder class name.
      */
     private fun findOwningClass(bridge: DexKitBridge, cl: ClassLoader, peClass: Class<*>): Class<*>? {
         // Strategy 1: find methods that invoke pe constructor
@@ -2505,7 +2505,7 @@ class ModuleMain : XposedModule() {
         }
         // Strategy 2: fallback to known class name
         return try {
-            val cls = cl.loadClass("ne")
+            val cls = cl.loadClass("af")
             if (cls.declaredFields.any { it.type == peClass }) cls else null
         } catch (_: Exception) { null }
     }
@@ -2612,9 +2612,9 @@ class ModuleMain : XposedModule() {
         } catch (e: Exception) { Log.e(TAG, "showDetail: ${e.message}", e) }
     }
 
-    /** Work models expose the user as getUser() (older) or f0(). */
+    /** Work models expose the user as getUser() (older), g0() or f0(). */
     private fun findUser(work: Any): Any? {
-        for (name in arrayOf("getUser", "f0")) {
+        for (name in arrayOf("getUser", "g0", "f0")) {
             try {
                 val value = work.javaClass.getMethod(name).invoke(work)
                 if (value != null) return value
@@ -2716,7 +2716,7 @@ class ModuleMain : XposedModule() {
                 }
             } else {
                 null
-            } ?: runCatching { classLoader.loadClass("n86") }.getOrNull()
+            } ?: runCatching { classLoader.loadClass("ef6") }.getOrNull()
             if (navClass == null) {
                 Log.e(TAG, "History: NavigationView listener class not found")
                 return
@@ -2894,12 +2894,12 @@ class ModuleMain : XposedModule() {
         moduleApk: String
     ) {
         try {
-            // 6.206.0: oq0.a(pq0, Continuation) inserts a local history row.
-            for (name in arrayOf("defpackage.oq0", "defpackage.iq0")) {
+            // 6.208.0: bt0.a(ct0, Continuation) inserts a local history row.
+            for (name in arrayOf("bt0")) {
                 val cls = runCatching { classLoader.loadClass(name) }.getOrNull() ?: continue
                 val method = cls.declaredMethods.firstOrNull {
                     it.name == "a" && it.parameterCount == 2 &&
-                        it.parameterTypes[0].name.endsWith("q0")
+                        it.parameterTypes[0].name == "ct0"
                 } ?: continue
                 hook(method).intercept { chain ->
                     recordHistoryModel(moduleApk, chain.getArg(0))
@@ -3038,7 +3038,7 @@ class ModuleMain : XposedModule() {
                 try {
                     parent.javaClass.getMethod("closeDrawers").invoke(parent)
                 } catch (e: Throwable) {
-                    // R8 renames DrawerLayout.closeDrawers() in 6.206.0; the
+                    // R8 renames DrawerLayout.closeDrawers() in 6.208.0; the
                     // internal closeDrawers(boolean) is still available as d(Z).
                     try {
                         parent.javaClass
@@ -3142,7 +3142,7 @@ class ModuleMain : XposedModule() {
             }
         }
         // Strategy 3: direct lookup
-        if (m == null) m = findMethodDirect(cl, "e9b", "q", 0)
+        if (m == null) m = findMethodDirect(cl, "su3", "q", 0)
 
         if (m != null) {
             hook(m).intercept { chain ->
@@ -3165,7 +3165,7 @@ class ModuleMain : XposedModule() {
             "android_ab_test_search_result_trial", "boolean", 0)
         if (m == null) m = findMethodByStr(bridge, cl,
             "] cannot be converted to a boolean.", "boolean", 0, StringMatchType.EndsWith)
-        if (m == null) m = findMethodDirect(cl, "m83", "a", 0)
+        if (m == null) m = findMethodDirect(cl, "pc3", "a", 0)
 
         if (m != null) { hook(m).intercept { true }; deoptimize(m); Log.i(TAG, "AB test: ${m.declaringClass.name}.${m.name}") }
         else Log.e(TAG, "AB test FAILED")
@@ -3173,7 +3173,7 @@ class ModuleMain : XposedModule() {
 
     private fun installWorkDetailFallback(classLoader: ClassLoader) {
         try {
-            val peClass = classLoader.loadClass("je")
+            val peClass = classLoader.loadClass("we")
             var itemsField: Field? = null
             var listenerField: Field? = null
             for (f in peClass.declaredFields) {
@@ -3187,7 +3187,7 @@ class ModuleMain : XposedModule() {
             if (itemsField == null || listenerField == null) {
                 Log.e(TAG, "WD(fb): pe fields not found"); return
             }
-            val teClass = classLoader.loadClass("ne")
+            val teClass = classLoader.loadClass("af")
             val peField = teClass.declaredFields.find { it.type == peClass }
             if (peField == null) { Log.e(TAG, "WD(fb): pe field not in te"); return }
             peField.isAccessible = true
@@ -3229,7 +3229,7 @@ class ModuleMain : XposedModule() {
     }
 
     private fun installTrialFallback(cl: ClassLoader) {
-        findMethodDirect(cl, "e9b", "q", 0)?.let {
+        findMethodDirect(cl, "su3", "q", 0)?.let {
             hook(it).intercept { chain ->
                 val premium = isPremiumAccount()
                 if (!trialPremiumLogged) {
@@ -3239,13 +3239,13 @@ class ModuleMain : XposedModule() {
                 if (premium) chain.proceed() else 0L
             }
             deoptimize(it)
-            Log.i(TAG, "Trial(fb): e9b.q()")
+            Log.i(TAG, "Trial(fb): su3.q()")
         } ?: Log.e(TAG, "Trial FB FAILED")
     }
 
     private fun installAbTestFallback(cl: ClassLoader) {
-        findMethodDirect(cl, "m83", "a", 0)?.let {
-            hook(it).intercept { true }; deoptimize(it); Log.i(TAG, "AB test(fb): m83.a()")
+        findMethodDirect(cl, "pc3", "a", 0)?.let {
+            hook(it).intercept { true }; deoptimize(it); Log.i(TAG, "AB test(fb): pc3.a()")
         } ?: Log.e(TAG, "AB test FB FAILED")
     }
 

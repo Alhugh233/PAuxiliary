@@ -71,22 +71,22 @@ The two top tabs only switch the data source: server history or local MMKV; the 
 
 | Feature | Hook target | Detection |
 |---|---|---|
-| Trial days | `e9b.q()` | DexKit: `86400000L` numeric search (the local preference key is not a DEX string) |
-| AB test | `m83.a()` | DexKit: string `"] cannot be converted to a boolean."` |
+| Trial days | `su3.q()` | DexKit: `86400000L` numeric search (the local preference key is not a DEX string) |
+| AB test | `pc3.a()` | DexKit: string `"] cannot be converted to a boolean."` |
 | PID search | `SegmentedLayout` top bar on the main search page | Direct class name + DexKit fallback; hooks `setOnSelectSegmentListener`, appends a 4th segment and injects the PID page |
 | All-type PID search | `app-api.pixiv.net` App API | Uses the host's `AccountManager` `net.pixiv` token to query illust/novel/user/series |
-| Cover badges / cover blur | `ThumbnailView.d(ce7, boolean, Integer)`, ranking `d74.a()` | DexKit locates the bind method and work model; falls back to `toString` if field reads fail |
+| Cover badges / cover blur | `ThumbnailView.d(bk7, boolean, Integer)`, ranking `fb4.a()` | DexKit locates the bind method and work model; falls back to `toString` if field reads fail |
 | Detail preview blur | `DetailImageViewHolder.bind`, `DetailUgoiraViewHolder.bind` | Direct class names; reads the work model's `xRestrict` and applies blur to the preview View |
 | Trend tag long-press | Trend tag click callback on the search page | DexKit uses `"TrendTag(tag="` / `"SearchIllustAtTrendTag"` to locate the data class and callback; hooks `AbstractComposeView` to detect long presses |
-| M3E dialogs | `ne.create()` / `oe.show()` | DexKit locates `ne`/`je`/`oe`; `create()` reads title, message, buttons, and items; `show()` replaces the native dialog with a Compose M3E dialog |
-| Browsing history unlock | Sidebar navigation item click | Locates `n86.n(MenuItem)`; when non-Premium and the toggle is on, starts `BrowsingHistoryActivity` directly |
+| M3E dialogs | Dialog builder `create()` / `show()` | DexKit locates the params, builder and dialog classes; `create()` reads title, message, buttons, and items; `show()` replaces the native dialog with a Compose M3E dialog |
+| Browsing history unlock | Sidebar navigation item click | Locates `ef6.p(MenuItem)`; when non-Premium and the toggle is on, starts `BrowsingHistoryActivity` directly |
 | Local browsing history | `BrowsingHistoryActivity` history screen | Hooks `onCreate` for the Compose M3E switch; local mode reuses the host native history adapter, merges records into MMKV, and maps them to Pixiv native illust/novel models via the app API |
 | GitHub cloud sync | `api.github.com` Contents API | GET/PUT with `sha` conditional update; pull → merge by `contentType+workId` → push; refetch on conflict; token stored in Android Keystore |
 | Module settings | `MainActivity` sidebar | Finds `NavigationView`, adds a menu item, and opens a full-screen Compose Dialog |
 | Display settings | `MainActivity` sidebar | Finds `NavigationView`, adds a menu item, and opens the web settings |
 | View details | Dialog builder's `create()` | DexKit: `"layout_inflater"` → builder params class → `addInvoke` → builder → `create()` |
 
-Named classes are preferred when available. For obfuscated classes, DexKit bytecode search is preferred, with a fallback to the 6.206.0 direct class/field names.
+Named classes are preferred when available. For obfuscated classes, DexKit bytecode search is preferred, with a fallback to the 6.208.0 direct class/field names.
 
 ### GitHub cloud sync
 
@@ -119,7 +119,7 @@ CI uses `assembleRelease` and uploads the uncompressed APK directly.
 
 ### Supported versions
 
-- Pixiv: developed and tested against **6.206.0**; DexKit is used when obfuscated classes/fields change
+- Pixiv: developed and tested against **6.208.0**; DexKit is used when obfuscated classes/fields change
 - Android: **9.0+** (API 28+); real GPU blur requires Android 12+ (API 31+)
 - LSPosed API: **102**
 - Local history uses MMKV 2.x and requires a 64-bit Pixiv process; on 32-bit processes it falls back to legacy SQLite rows.
