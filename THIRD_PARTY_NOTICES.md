@@ -27,7 +27,7 @@ The full Apache License 2.0 text is available in [LICENSE](LICENSE).
 ## MMKV
 
 - Repository: https://github.com/Tencent/MMKV
-- Artifact: `com.tencent:mmkv:2.4.3`
+- Artifact: `com.tencent:mmkv:2.5.0`
 - License: BSD 3-Clause License
 - Copyright (C) 2018 THL A29 Limited, a Tencent company. All rights reserved.
 - Full upstream license and bundled third-party notices: https://github.com/Tencent/MMKV/blob/master/LICENSE.TXT

@@ -107,9 +107,9 @@ Named classes are preferred when available. For obfuscated classes, DexKit bytec
 Requirements:
 
 - `compileSdk 37.1` / `buildTools 37.0.0`
-- AGP `9.5.3` / Gradle `9.8.2` / Kotlin `2.4.21`
+- AGP `9.5.3` / Gradle `9.8.2` / Kotlin `2.5.0`
 - JDK 21
-- Compose BOM `2026.11.01` / Material3 `1.5.0`
+- Compose BOM `2026.12.00` / Material3 `1.5.0`
 
 CI uses `assembleRelease` and uploads the uncompressed APK directly.
 

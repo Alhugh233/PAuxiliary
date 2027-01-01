@@ -107,9 +107,9 @@ PAuxiliary 是适用于 [Pixiv](https://play.google.com/store/apps/details?id=jp
 需要：
 
 - `compileSdk 37.1` / `buildTools 37.0.0`
-- AGP `9.5.3` / Gradle `9.8.2` / Kotlin `2.4.21`
+- AGP `9.5.3` / Gradle `9.8.2` / Kotlin `2.5.0`
 - JDK 21
-- Compose BOM `2026.11.01` / Material3 `1.5.0`
+- Compose BOM `2026.12.00` / Material3 `1.5.0`
 
 CI 使用 `assembleRelease` 构建，并直接上传未压缩的 APK。
 
