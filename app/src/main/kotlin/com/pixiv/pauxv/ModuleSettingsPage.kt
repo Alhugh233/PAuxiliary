@@ -338,7 +338,7 @@ private fun TrendTagDialogContent(
 private fun moduleVersion(context: Context): String {
     return runCatching {
         context.packageManager.getPackageInfo(MODULE_PACKAGE, 0).versionName
-    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "1.5.1"
+    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "1.5.2"
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
