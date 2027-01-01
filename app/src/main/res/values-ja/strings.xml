@@ -52,6 +52,8 @@
     <string name="history_local_unknown">作品 %1$d</string>
     <string name="history_type_manga">漫画</string>
     <string name="history_r18">R-18</string>
+    <string name="settings_ad_block_title">広告ブロック</string>
+    <string name="settings_ad_block_desc">フィード・作品詳細・オーバーレイ・インタースティシャル広告を非表示にします。現在のページを更新すると反映されます。</string>
     <string name="settings_unlock_history_title">閲覧履歴を解放</string>
     <string name="settings_unlock_history_desc">プレミアムでなくても Pixiv 標準の閲覧履歴ページを開けるようにします。</string>
     <string name="settings_m3e_title">M3E ダイアログ</string>
@@ -74,7 +76,7 @@
     <string name="settings_work_detail_desc">詳細メニューに作品情報ダイアログを追加します。</string>
     <string name="settings_trial_title">トライアル回避</string>
     <string name="settings_trial_desc">人気順検索の 7 日間トライアルが期限切れになりません。プレミアムアカウントでは Pixiv 本来の動作を維持します。</string>
-    <string name="settings_about_desc">Pixiv に PID 検索、カバーラベル、R18 ぼかし、作品詳細の拡張を追加します。</string>
+    <string name="settings_about_desc">Pixiv に広告ブロック、PID 検索、カバーラベル、R18 ぼかし、作品詳細の拡張を追加します。</string>
     <string name="settings_about_tech">libxposed、DexKit、Jetpack Compose、MMKV で構築。</string>
     <string name="settings_version">バージョン %1$s</string>
     <string name="settings_on">常時有効</string>

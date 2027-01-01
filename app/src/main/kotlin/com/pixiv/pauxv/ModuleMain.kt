@@ -134,6 +134,9 @@ class ModuleMain : XposedModule() {
             .getOrNull()
             .orEmpty()
 
+        // Disable Pixiv's own ad-enable gates (feed/detail/overlay/self-serve/interstitial).
+        installAdBlock(cl, bridge)
+
         // Unlock the original browsing history entry for non-Premium accounts.
         installHistoryUnlock(cl, bridge)
         // Add the local-history tab to Pixiv's browsing history screen.
@@ -161,6 +164,169 @@ class ModuleMain : XposedModule() {
             installTrialFallback(cl)
             installWorkDetailFallback(cl)
         }
+    }
+
+    // ================================================================
+    // Ad blocking — disable Pixiv's own ad-enable gates
+    // ================================================================
+
+    private fun installAdBlock(classLoader: ClassLoader, bridge: DexKitBridge?) {
+        try {
+            val useDexKit = bridge != null && bridge.isValid
+            val premiumClass = if (useDexKit) {
+                findPremiumStateClass(bridge!!, classLoader)
+            } else {
+                null
+            }
+            val gates = LinkedHashSet<Method>()
+            if (useDexKit && premiumClass != null) {
+                gates += findAdGates(bridge!!, classLoader, premiumClass)
+            }
+            if (gates.size < 2) {
+                gates += findAdGatesFallback(classLoader, premiumClass)
+            }
+            if (gates.isEmpty()) {
+                Log.e(TAG, "AdBlock: no ad-enable gates found")
+                return
+            }
+            for (method in gates) {
+                hook(method).intercept { chain ->
+                    if (isAdBlockEnabled()) false else chain.proceed()
+                }
+                runCatching { deoptimize(method) }
+                    .onFailure { Log.w(TAG, "AdBlock: deoptimize failed: ${it.message}") }
+                Log.i(
+                    TAG,
+                    "AdBlock: gate ${method.declaringClass.name}.${method.name} installed"
+                )
+            }
+        } catch (e: Throwable) {
+            Log.e(TAG, "AdBlock: install failed", e)
+        }
+    }
+
+    private fun isAdBlockEnabled(): Boolean {
+        val application = currentApplication() ?: return false
+        return ModulePrefs.adBlock(application)
+    }
+
+    /**
+     * Locate the account/Premium state holder (6.208.0: hi7) without using its
+     * obfuscated name: it owns an AccountManager and reads "isPremium".
+     */
+    private fun findPremiumStateClass(
+        bridge: DexKitBridge,
+        classLoader: ClassLoader
+    ): Class<*>? {
+        val results = runCatching {
+            bridge.findClass {
+                matcher {
+                    addFieldForType("android.accounts.AccountManager")
+                    addUsingString("isPremium")
+                }
+            }
+        }.onFailure { Log.w(TAG, "AdBlock: premium DexKit search failed: ${it.message}") }
+            .getOrNull()
+            .orEmpty()
+        for (result in results) {
+            val cls = runCatching { result.getInstance(classLoader) }.getOrNull() ?: continue
+            val fields = cls.declaredFields
+            if (fields.none { AccountManager::class.java.isAssignableFrom(it.type) }) continue
+            if (fields.none { it.type == java.lang.Boolean.TYPE }) continue
+            Log.i(TAG, "AdBlock: premium state=${cls.name} via DexKit")
+            return cls
+        }
+        return null
+    }
+
+    /**
+     * Both ad gates (6.208.0: wc.a() for placements and dq4.a() for the
+     * premium interstitial) are tiny final classes holding exactly one field
+     * of the Premium state type and one no-arg boolean method returning
+     * !premium. Match that shape instead of the rotating class names.
+     */
+    private fun findAdGates(
+        bridge: DexKitBridge,
+        classLoader: ClassLoader,
+        premiumClass: Class<*>
+    ): List<Method> {
+        val results = runCatching {
+            bridge.findMethod {
+                matcher {
+                    returnType = "boolean"
+                    paramCount = 0
+                    addUsingField { type = premiumClass.name }
+                }
+            }
+        }.onFailure { Log.w(TAG, "AdBlock: gate DexKit search failed: ${it.message}") }
+            .getOrNull()
+            .orEmpty()
+        val gates = ArrayList<Method>()
+        for (result in results) {
+            val cls = runCatching { result.getClassInstance(classLoader) }.getOrNull() ?: continue
+            if (!isAdGateClass(cls, premiumClass)) continue
+            val method = runCatching { result.getMethodInstance(classLoader) }.getOrNull() ?: continue
+            if (!isAdGateMethod(method, cls)) continue
+            gates += method
+        }
+        return gates.distinct()
+    }
+
+    private fun findAdGatesFallback(
+        classLoader: ClassLoader,
+        premiumClass: Class<*>?
+    ): List<Method> {
+        val gates = ArrayList<Method>()
+        for (name in arrayOf("wc", "dq4")) {
+            val cls = runCatching { classLoader.loadClass(name) }.getOrNull() ?: continue
+            val fields = cls.declaredFields.filter {
+                !java.lang.reflect.Modifier.isStatic(it.modifiers) && !it.isSynthetic
+            }
+            if (fields.size != 1) continue
+            val stateClass = fields[0].type
+            if (premiumClass != null && stateClass != premiumClass) continue
+            if (!looksLikePremiumState(stateClass)) continue
+            if (!isAdGateClass(cls, stateClass)) continue
+            val method = cls.declaredMethods.firstOrNull {
+                !java.lang.reflect.Modifier.isStatic(it.modifiers) &&
+                    !java.lang.reflect.Modifier.isAbstract(it.modifiers) &&
+                    it.parameterTypes.isEmpty() &&
+                    it.returnType == java.lang.Boolean.TYPE
+            } ?: continue
+            if (!isAdGateMethod(method, cls)) continue
+            if (gates.none { it.declaringClass == cls }) {
+                gates += method
+                Log.i(TAG, "AdBlock: fallback gate=${cls.name}.${method.name}")
+            }
+        }
+        return gates
+    }
+
+    private fun looksLikePremiumState(cls: Class<*>): Boolean {
+        val fields = cls.declaredFields
+        return fields.any { AccountManager::class.java.isAssignableFrom(it.type) } &&
+            fields.any { it.type == java.lang.Boolean.TYPE }
+    }
+
+    private fun isAdGateClass(cls: Class<*>, stateClass: Class<*>): Boolean {
+        if (cls.isInterface) return false
+        val fields = cls.declaredFields.filter {
+            !java.lang.reflect.Modifier.isStatic(it.modifiers) && !it.isSynthetic
+        }
+        if (fields.size != 1 || fields[0].type != stateClass) return false
+        return cls.declaredConstructors.any { ctor ->
+            !ctor.isSynthetic &&
+                ctor.parameterTypes.size == 1 &&
+                ctor.parameterTypes[0] == stateClass
+        }
+    }
+
+    private fun isAdGateMethod(method: Method, cls: Class<*>): Boolean {
+        return method.declaringClass == cls &&
+            !java.lang.reflect.Modifier.isStatic(method.modifiers) &&
+            !java.lang.reflect.Modifier.isAbstract(method.modifiers) &&
+            method.parameterTypes.isEmpty() &&
+            method.returnType == java.lang.Boolean.TYPE
     }
 
     // ================================================================

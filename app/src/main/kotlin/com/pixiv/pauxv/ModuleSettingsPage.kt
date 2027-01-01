@@ -465,6 +465,7 @@ private fun ConfigScreen(context: Context, modifier: Modifier = Modifier) {
     var blurDetail by remember { mutableStateOf(ModulePrefs.blurDetail(context)) }
     var m3eDialogs by remember { mutableStateOf(ModulePrefs.m3eDialogs(context)) }
     var unlockHistory by remember { mutableStateOf(ModulePrefs.unlockHistory(context)) }
+    var adBlock by remember { mutableStateOf(ModulePrefs.adBlock(context)) }
     var radius by remember { mutableIntStateOf(ModulePrefs.blurRadius(context)) }
 
     LazyColumn(
@@ -476,7 +477,18 @@ private fun ConfigScreen(context: Context, modifier: Modifier = Modifier) {
             SettingsSection(title = stringResource(R.string.settings_section_toggleable)) {
                 FeatureSwitchRow(
                     index = 0,
-                    count = 5,
+                    count = 6,
+                    title = stringResource(R.string.settings_ad_block_title),
+                    description = stringResource(R.string.settings_ad_block_desc),
+                    checked = adBlock,
+                    onCheckedChange = {
+                        adBlock = it
+                        ModulePrefs.setAdBlock(context, it)
+                    }
+                )
+                FeatureSwitchRow(
+                    index = 1,
+                    count = 6,
                     title = stringResource(R.string.settings_m3e_title),
                     description = stringResource(R.string.settings_m3e_desc),
                     checked = m3eDialogs,
@@ -486,8 +498,8 @@ private fun ConfigScreen(context: Context, modifier: Modifier = Modifier) {
                     }
                 )
                 FeatureSwitchRow(
-                    index = 1,
-                    count = 5,
+                    index = 2,
+                    count = 6,
                     title = stringResource(R.string.settings_unlock_history_title),
                     description = stringResource(R.string.settings_unlock_history_desc),
                     checked = unlockHistory,
@@ -497,8 +509,8 @@ private fun ConfigScreen(context: Context, modifier: Modifier = Modifier) {
                     }
                 )
                 FeatureSwitchRow(
-                    index = 2,
-                    count = 5,
+                    index = 3,
+                    count = 6,
                     title = stringResource(R.string.settings_badges_title),
                     description = stringResource(R.string.settings_badges_desc),
                     checked = badges,
@@ -508,8 +520,8 @@ private fun ConfigScreen(context: Context, modifier: Modifier = Modifier) {
                     }
                 )
                 FeatureSwitchRow(
-                    index = 3,
-                    count = 5,
+                    index = 4,
+                    count = 6,
                     title = stringResource(R.string.settings_blur_covers_title),
                     description = stringResource(R.string.settings_blur_covers_desc),
                     checked = blurCovers,
@@ -519,8 +531,8 @@ private fun ConfigScreen(context: Context, modifier: Modifier = Modifier) {
                     }
                 )
                 FeatureSwitchRow(
-                    index = 4,
-                    count = 5,
+                    index = 5,
+                    count = 6,
                     title = stringResource(R.string.settings_blur_detail_title),
                     description = stringResource(R.string.settings_blur_detail_desc),
                     checked = blurDetail,

@@ -10,6 +10,8 @@ PAuxiliary 是适用于 [Pixiv](https://play.google.com/store/apps/details?id=jp
 
 - **热门排序无限试用** — 热门度排序搜索的 7 天试用永不过期；高级版账号保留 Pixiv 原有逻辑，不受该 hook 影响。
 
+- **去广告** — 默认开启，可在模块设置中关闭。隐藏 Pixiv 的列表信息流、作品详情、浮层和插屏广告。通过 DexKit 按结构定位广告启用判断，不依赖固定混淆类名，也不修改全局远程配置。
+
 - **PID 查询** — 主搜索页顶栏新增「PID」分段，进入独立 PID 搜索页。输入 PID 后点击一次「搜索」，会同时查询插画/漫画、小说、用户、漫画系列和小说系列，结果以卡片展示，点击卡片进入对应详情页。作品卡片显示预览图；用户卡片显示头像、账号、简介、作品数/小说数/关注数，高级版账号带 Premium 标记。另有「直接打开」按钮，弹窗选择插画/漫画、小说、用户、漫画系列、小说系列后直接跳转。搜索结果页不会添加 PID 分段。
 
 - **浏览记录解锁** — 非高级版也可以打开 Pixiv 原生的浏览记录入口。默认开启，可在模块设置中关闭；列表内容仍取决于 Pixiv 服务端返回。
@@ -24,7 +26,7 @@ PAuxiliary 是适用于 [Pixiv](https://play.google.com/store/apps/details?id=jp
 - **R18/R18G 模糊** — 对 R18/R18G 的插画封面和作品详情预览图进行模糊处理，模糊半径可调（5–50dp，默认 24dp）。默认开启，可在模块设置中分别关闭封面模糊和详情模糊。Android 12 及以上使用 `RenderEffect` 实时模糊；Android 11 及以下使用降低透明度与深色滤镜兜底。
 
 - **模块设置** — 侧边栏新增「模块设置」入口，打开模块自己的全屏 Compose Material 3 Expressive 设置页，包含「配置」和「关于」两个 Tab：
-  - 可开关：封面特殊标签、封面模糊、详情预览模糊、M3E 弹窗、浏览记录解锁
+  - 可开关：去广告、封面特殊标签、封面模糊、详情预览模糊、M3E 弹窗、浏览记录解锁
   - 可调：模糊半径
   - 始终开启：PID 搜索、模块设置入口、作品详情弹窗、试用绕过
 
@@ -72,6 +74,7 @@ PAuxiliary 是适用于 [Pixiv](https://play.google.com/store/apps/details?id=jp
 | 功能 | Hook 目标 | 搜索方式 |
 |---|---|---|
 | 试用天数 | `su3.q()` | DexKit: `86400000L` 数字 + `SharedPreferences.getLong` 调用 + `long()` 方法签名多重条件 |
+| 去广告 | 列表 / 详情 / 浮层 / 自服务广告与插屏广告的启用判断 | DexKit 用 `AccountManager` 字段 + `"isPremium"` 定位 Premium 状态类，再按「单字段持有该状态类 + 无参布尔方法」定位广告 gate 并返回 `false`；回退类名同样先校验结构 |
 | PID 查询 | 主搜索页 `SegmentedLayout` 顶栏 | 直接类名 + DexKit fallback；Hook `setOnSelectSegmentListener`，追加第 4 个分段并注入 PID 页面 |
 | 全类型 PID 搜索 | `app-api.pixiv.net` App API | 使用宿主 `AccountManager` 的 `net.pixiv` token 查询 illust/novel/user/series |
 | 封面标签 / 封面模糊 | `ThumbnailView.d(bk7, boolean, Integer)`、排行榜 `fb4.a()` | DexKit 定位 bind 方法与作品模型；字段读取失败时用 `toString` 兜底 |

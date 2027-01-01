@@ -11,6 +11,7 @@ internal object ModulePrefs {
     private const val KEY_BLUR_RADIUS = "blur_radius"
     private const val KEY_M3E_DIALOGS = "m3e_dialogs"
     private const val KEY_UNLOCK_HISTORY = "unlock_history"
+    private const val KEY_AD_BLOCK = "ad_block"
     private const val KEY_CLOUD_OWNER_REPO = "cloud_owner_repo"
     private const val KEY_CLOUD_BRANCH = "cloud_branch"
     private const val KEY_CLOUD_PATH = "cloud_path"
@@ -80,6 +81,13 @@ internal object ModulePrefs {
 
     fun setUnlockHistory(context: Context, value: Boolean) {
         prefs(context).edit().putBoolean(KEY_UNLOCK_HISTORY, value).apply()
+    }
+
+    fun adBlock(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_AD_BLOCK, true)
+
+    fun setAdBlock(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AD_BLOCK, value).apply()
     }
 
     // ---- GitHub cloud sync ------------------------------------------------

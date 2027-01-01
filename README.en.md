@@ -10,6 +10,8 @@ PAuxiliary is an LSPosed helper module for [Pixiv](https://play.google.com/store
 
 - **Unlimited popular-sort trial** — The 7-day trial for popularity-sorted search never expires. Premium accounts keep Pixiv's original behavior and are not affected by this hook.
 
+- **Ad blocking** — Enabled by default and can be disabled in module settings. Hides Pixiv's in-feed, work detail, overlay, and interstitial ads. DexKit locates the ad-enable gates structurally instead of hardcoded obfuscated class names, without touching global remote config.
+
 - **PID search** — Adds a "PID" segment to the top bar of the main search page and opens a dedicated PID search page. Enter a PID and tap "Search" once to query illust/manga works, novels, users, manga series, and novel series at the same time. Results are shown as cards; tap a card to open its detail page. Work cards show preview images; user cards show the avatar, account, bio, illust/novel/following counts, and a Premium badge for premium accounts. A "Direct open" button lets you choose illust/manga, novel, user, manga series, or novel series from a dialog and jump directly. The search result page does not get an extra PID segment.
 
 - **Browsing history unlock** — Non-premium accounts can open Pixiv's original browsing history entry. Enabled by default; can be disabled in module settings. The list itself still depends on Pixiv's server response.
@@ -24,7 +26,7 @@ The two top tabs only switch the data source: server history or local MMKV; the 
 - **R18/R18G blur** — Blurs R18/R18G illust covers and work detail previews. The blur radius is adjustable (5–50dp, default 24dp). Enabled by default; cover blur and detail blur can be disabled separately in module settings. Android 12+ uses `RenderEffect` for real-time blur; Android 11 and below falls back to reduced opacity plus a dark color filter.
 
 - **Module settings** — Adds a "Module settings" entry to the sidebar and opens the module's own full-screen Compose Material 3 Expressive settings page with "Config" and "About" tabs:
-  - Toggleable: cover badges, cover blur, detail preview blur, M3E dialogs, browsing history unlock
+  - Toggleable: ad blocking, cover badges, cover blur, detail preview blur, M3E dialogs, browsing history unlock
   - Adjustable: blur radius
   - Always on: PID search, module settings entry, work details dialog, trial bypass
 
@@ -72,6 +74,7 @@ The two top tabs only switch the data source: server history or local MMKV; the 
 | Feature | Hook target | Detection |
 |---|---|---|
 | Trial days | `su3.q()` | DexKit: `86400000L` number + `SharedPreferences.getLong` invoke + `long()` signature |
+| Ad blocking | Ad-enable gates for feed / detail / overlay / self-serve ads and interstitials | DexKit finds the Premium state class via an `AccountManager` field + `"isPremium"`, then finds the ad gates by "single field of that state type + no-arg boolean method" and returns `false`; fallback class names are shape-validated too |
 | PID search | `SegmentedLayout` top bar on the main search page | Direct class name + DexKit fallback; hooks `setOnSelectSegmentListener`, appends a 4th segment and injects the PID page |
 | All-type PID search | `app-api.pixiv.net` App API | Uses the host's `AccountManager` `net.pixiv` token to query illust/novel/user/series |
 | Cover badges / cover blur | `ThumbnailView.d(bk7, boolean, Integer)`, ranking `fb4.a()` | DexKit locates the bind method and work model; falls back to `toString` if field reads fail |
