@@ -2781,6 +2781,7 @@ class ModuleMain : XposedModule() {
     }
 
     private fun showDeleteHistoryConfirmDialog(ctx: Context, work: Any) {
+        val activity = ctx.findActivity()
         val title = str(ctx, R.string.history_delete_confirm_title, "Delete this record?")
         val message = str(
             ctx,
@@ -2791,11 +2792,10 @@ class ModuleMain : XposedModule() {
         val negative = str(ctx, R.string.cancel, "Cancel")
         val confirm = {
             if (HistoryBackendRegistry.deleteLocalHistoryWork(work)) {
-                toast(ctx, str(ctx, R.string.history_deleted, "Deleted"))
+                activity?.let { toast(it, str(it, R.string.history_deleted, "Deleted")) }
             }
         }
 
-        val activity = ctx.findActivity()
         if (activity != null && m3eDialogsEnabled(activity)) {
             val resources = moduleResources(activity)
             if (resources != null) {
