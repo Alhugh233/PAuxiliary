@@ -2758,10 +2758,9 @@ class ModuleMain : XposedModule() {
             when {
                 which == detailIdx -> showWorkDetailDialog(dlg, workData)
                 deleteIdx >= 0 && which == deleteIdx -> {
-                    if (HistoryBackendRegistry.deleteLocalHistoryWork(workData)) {
-                        activity?.let {
-                            toast(it, str(it, R.string.history_deleted, "Deleted"))
-                        }
+                    val hostContext = activity ?: (dlg as? android.app.Dialog)?.context
+                    if (hostContext != null) {
+                        showDeleteHistoryConfirmDialog(hostContext, workData)
                     }
                 }
                 else -> origListener.onClick(dlg, which)
@@ -2779,6 +2778,50 @@ class ModuleMain : XposedModule() {
             if (isWorkItem(value)) return value
         }
         return null
+    }
+
+    private fun showDeleteHistoryConfirmDialog(ctx: Context, work: Any) {
+        val title = str(ctx, R.string.history_delete_confirm_title, "Delete this record?")
+        val message = str(
+            ctx,
+            R.string.history_delete_confirm_message,
+            "Remove this record from local browsing history? The deletion will also be synced."
+        )
+        val positive = str(ctx, R.string.history_delete_confirm_action, "Delete")
+        val negative = str(ctx, R.string.cancel, "Cancel")
+        val confirm = {
+            if (HistoryBackendRegistry.deleteLocalHistoryWork(work)) {
+                toast(ctx, str(ctx, R.string.history_deleted, "Deleted"))
+            }
+        }
+
+        val activity = ctx.findActivity()
+        if (activity != null && m3eDialogsEnabled(activity)) {
+            val resources = moduleResources(activity)
+            if (resources != null) {
+                showM3eDialog(
+                    activity = activity,
+                    hostContext = activity,
+                    moduleResources = resources,
+                    data = M3eDialogData(
+                        title = title,
+                        message = message,
+                        positive = positive,
+                        negative = negative,
+                        cancelable = true,
+                        onPositive = confirm
+                    )
+                )
+                return
+            }
+        }
+
+        AlertDialog.Builder(ctx)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton(positive) { _, _ -> confirm() }
+            .setNegativeButton(negative, null)
+            .show()
     }
 
     private fun showWorkDetailDialog(dialog: DialogInterface, work: Any) {

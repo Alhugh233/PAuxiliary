@@ -117,5 +117,8 @@
     <string name="settings_cloud_last_sync">前回の同期：%1$s</string>
     <string name="settings_cloud_token_save_failed">Token を安全に保存できませんでした</string>
     <string name="history_delete_record">この履歴を削除</string>
+    <string name="history_delete_confirm_title">この履歴を削除しますか？</string>
+    <string name="history_delete_confirm_message">ローカル閲覧履歴から削除し、削除マークをクラウドにも同期します。</string>
+    <string name="history_delete_confirm_action">削除</string>
     <string name="history_deleted">履歴を削除しました</string>
 </resources>
